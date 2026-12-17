@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff3f7">
+<title>Tiền Ơi Đến Đi — Góc nhỏ của những câu chuyện</title>
+<style>
+:root{--pink:#c34e83;--pink2:#fceaf2;--ink:#493743;--muted:#927d89;--line:#f0e3e9;--paper:#fffafd}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:13px max(18px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font:800 22px "Segoe UI",Arial,sans-serif;color:var(--pink);letter-spacing:0}.brand small{display:block;font:10px system-ui;letter-spacing:2px;color:#a77d91}
+nav{display:flex;gap:5px;flex-wrap:wrap}nav button,.btn-light{border:0;background:transparent;color:#806b78;padding:9px 12px;border-radius:9px;font-size:13px}nav button.active,nav button:hover{background:var(--pink2);color:#b43f75}
+main{max-width:1080px;margin:auto;min-height:72vh}.hero{padding:52px 25px 44px;background:linear-gradient(120deg,#fce6ef,#fff3f7 60%,#f9eaf5);border-radius:0 0 18px 18px}
+.eyebrow{font-size:11px;color:#bd5684;font-weight:800;letter-spacing:2px}h1{font:700 clamp(34px,6vw,54px)/1.15 "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#573b4b;margin:13px 0}h2{font:700 25px "Segoe UI",Arial,sans-serif;color:#523b49;margin:0 0 16px}.hero p{max-width:520px;color:#856b79;line-height:1.8}
+.btn{border:0;border-radius:10px;background:var(--pink);color:white;padding:11px 16px;font-weight:700;font-size:13px}.btn:hover{filter:brightness(.96)}.btn-light{border:1px solid #efd3e0;background:#fff;color:#a74775}
+.wrap{padding:28px 22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.book{border:1px solid var(--line);background:#fff;border-radius:13px;overflow:hidden;cursor:pointer;transition:.18s}.book:hover{transform:translateY(-3px);box-shadow:0 7px 20px #b76b8c1c}
+.cover{aspect-ratio:4/5;background:linear-gradient(145deg,#f8dce8,#eeb8d0);display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:#8e4567;font:700 24px "Segoe UI",Arial,sans-serif;position:relative;overflow:hidden}
+.cover:before{content:"";position:absolute;width:150px;height:150px;border:1px solid #ffffff90;border-radius:50%;top:-55px;right:-40px}.cover:after{content:"";position:absolute;width:110px;height:110px;border:1px solid #ffffff90;border-radius:50%;bottom:-45px;left:-35px}.cover span{position:relative;z-index:1}
+.book-info{padding:12px}.book-title{font:700 16px "Segoe UI",Arial,sans-serif;margin:0 0 5px;color:#573b4b}.desc{font-size:12px;color:var(--muted);line-height:1.55}.tag{display:inline-block;border-radius:20px;background:#fff0f5;color:#b24f7a;padding:4px 9px;font-size:10px;margin:8px 4px 0 0}
+input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padding:11px;background:white;color:#483743;outline:none;font-size:14px}input:focus,textarea:focus,select:focus{border-color:#d77da4;box-shadow:0 0 0 3px #fceaf2}textarea{min-height:120px;resize:vertical;line-height:1.7}
+.tools{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}.tools .search{flex:1;min-width:170px}.tools select{width:auto;min-width:140px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:15px}.field{margin:13px 0}.field label{display:block;font-size:12px;font-weight:700;color:#725466;margin-bottom:6px}
+.empty{padding:35px 12px;text-align:center;color:var(--muted);background:#fff;border:1px dashed #ead4df;border-radius:12px;grid-column:1/-1}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.chapter{padding:12px 4px;border-bottom:1px solid #f3e8ed;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}.chapter button{border:0;background:#fff0f5;color:#ad4775;padding:7px 10px;border-radius:7px}
+.reader{max-width:720px;margin:10px auto;background:white;border:1px solid var(--line);border-radius:13px;padding:clamp(18px,4vw,32px)}.reader h2{font-size:29px}.reader-content{font:18px/2 "Segoe UI",Arial,sans-serif;color:#493b43;white-space:pre-wrap;margin:25px 0;overflow-wrap:anywhere}
+.notice{font-size:12px;color:#947c89;line-height:1.6;margin-top:12px}.footer{text-align:center;padding:27px 15px;background:#fff3f7;color:#9c788b;font-size:11px;margin-top:28px}
+.hidden{display:none!important}.cover-preview{max-width:180px;border-radius:10px;overflow:hidden}.cover-preview img{display:block;width:100%;height:auto}
+.modal{position:fixed;inset:0;background:#382d3570;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}.modal-box{width:min(100%,560px);max-height:90vh;overflow:auto;background:white;border-radius:14px;padding:20px}
+#chapter-modal{padding:0;align-items:stretch;justify-content:stretch;background:#fff;z-index:30}
+#chapter-modal .modal-box{width:100%;height:100%;max-height:none;max-width:none;overflow-y:auto;border-radius:0;padding:clamp(16px,3vw,34px);padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+#chapter-modal .chapter-editor-inner{max-width:920px;margin:0 auto}
+#chapter-modal textarea{min-height:42vh!important}
+@media(min-width:800px){#chapter-modal .chapter-editor-inner{max-width:980px}#chapter-modal textarea{min-height:48vh!important}}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{padding:32px 28px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+ <button class="brand" data-page="home" aria-label="Về trang chủ" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer">Tiền Ơi Đến Đi<small>GÓC NHỎ CỦA NHỮNG CÂU CHUYỆN</small></button>
+ <nav>
+  <button class="active" data-page="home">Trang chủ</button>
+  <button data-page="library">Tủ truyện</button>
+  <button data-page="manage">Góc sáng tác</button>
+ </nav>
+</header>
+<main>
+<section id="page-home">
+ <div class="hero">
+  <div class="eyebrow">NƠI LƯU GIỮ NHỮNG CÂU CHUYỆN</div>
+  <h1>Truyện nổi bật</h1>
+  <p>Khám phá những câu chuyện đang chờ bạn mở ra.</p>
+  <button class="btn" data-go="manage">＋ Viết truyện mới</button>
+ </div>
+ <div class="wrap">
+  <div class="section-head"><div><div class="eyebrow">KHÁM PHÁ</div><h2>Truyện mới nhất</h2></div><button class="btn-light" data-page="library">Xem tất cả →</button></div>
+  <div id="featured" class="grid"></div>
+ </div>
+</section>
+<section id="page-library" class="hidden"><div class="wrap">
+ <div class="eyebrow">TỦ TRUYỆN CỦA TÔI</div><h2 style="margin-top:8px">Tủ truyện</h2>
+ <div class="tools"><input id="search" class="search" placeholder="Tìm tên truyện..."><select id="filter"><option value="">Tất cả thể loại</option><option>Ngôn tình</option><option>Boylove</option><option>Girllove</option><option>Hiện đại</option><option>Thanh xuân</option><option>Trinh thám</option><option>Fantasy</option><option>Khác</option></select></div>
+ <div id="books" class="grid"></div>
+</div></section>
+<section id="page-manage" class="hidden"><div class="wrap">
+ <div class="eyebrow">GÓC SÁNG TÁC</div><h2 style="margin-top:8px">Góc sáng tác</h2>
+ <div class="panel">
+  <h2 style="font-size:20px">Tạo tác phẩm mới</h2>
+  <div class="field"><label>Tên truyện *</label><input id="new-title" maxlength="120" placeholder="Tên tác phẩm của bạn"></div>
+  <div class="field"><label>Văn án / Giới thiệu</label><textarea id="new-desc" placeholder="Giới thiệu câu chuyện..."></textarea></div>
+  <div class="row"><div class="field"><label>Thể loại</label><select id="new-genre"><option>Ngôn tình</option><option>Boylove</option><option>Girllove</option><option>Hiện đại</option><option>Thanh xuân</option><option>Trinh thám</option><option>Fantasy</option><option>Khác</option></select></div><div class="field"><label>Trạng thái</label><select id="new-status"><option>Đang sáng tác</option><option>Đã hoàn thành</option><option>Tạm ngưng</option></select></div></div>
+  <div class="field"><label>Tag / Thẻ nội dung</label><input id="new-tags" placeholder="Ví dụ: #ngược, #chữa lành, #hiện đại"><div class="notice">Nhập nhiều tag, cách nhau bằng dấu phẩy.</div></div>
+  <div class="field"><label>Ảnh bìa (không bắt buộc)</label><input id="new-cover" type="file" accept="image/*"></div>
+  <div class="field"><label><input id="new-age-warning" type="checkbox" style="width:auto;margin-right:7px"> Hiển thị cảnh báo nội dung giới hạn độ tuổi (18+)</label><div class="notice">Nhãn cảnh báo sẽ hiển thị trước tên truyện để người đọc nhận biết nội dung cần cân nhắc.</div></div>
+  <div class="panel" style="background:#fff8fb;border-style:dashed"><div class="field"><label><input id="new-lock-enabled" type="checkbox" style="width:auto;margin-right:7px"> Khóa truyện bằng mật khẩu</label><input id="new-lock-password" type="password" autocomplete="new-password" placeholder="Đặt mật khẩu truy cập" disabled><div class="notice">Người đọc cần nhập đúng mật khẩu mới mở được nội dung truyện. Đây là lớp khóa cơ bản, không phải hệ thống bảo mật nội dung chuyên dụng.</div></div></div>
+  <button class="btn" id="create-book">＋ Tạo truyện</button>
+  <p class="notice">Dữ liệu được lưu trong trình duyệt trên thiết bị này. Hãy xuất bản sao lưu định kỳ để tránh mất dữ liệu.</p>
+ </div>
+ <div class="panel"><div class="section-head"><h2 style="font-size:20px;margin:0">Quản lý tác phẩm</h2><span class="notice" id="count"></span></div><div id="manage-list"></div>
+  <div class="row" style="margin-top:17px"><button class="btn-light" id="export-data">Tải bản sao lưu</button><button class="btn-light" id="import-button">Nhập bản sao lưu</button><input id="import-file" class="hidden" type="file" accept=".json,application/json"></div>
+ </div>
+</div></section>
+<section id="page-detail" class="hidden"><div class="wrap">
+ <button class="btn-light" data-page="library">← Quay lại tủ truyện</button><div id="detail-content" style="margin-top:18px"></div>
+</div></section>
+<section id="page-reader" class="hidden"><div class="wrap">
+ <button class="btn-light" id="back-detail">← Quay lại truyện</button>
+ <article class="reader"><div class="eyebrow" id="reader-book"></div><h2 id="reader-title" style="margin-top:10px"></h2><div class="reader-content" id="reader-text"></div>
+ <div class="row"><button class="btn-light" id="prev">← Chương trước</button><button class="btn" id="next">Chương tiếp →</button></div>
+ </article>
+</div></section>
+</main>
+<footer class="footer">TIỀN ƠI ĐẾN ĐI · Một góc nhỏ dành cho những câu chuyện của riêng bạn.</footer>
+<div id="chapter-modal" class="modal hidden"><div class="modal-box"><div class="chapter-editor-inner">
+ <div class="section-head"><div><div class="eyebrow">GÓC SÁNG TÁC</div><h2 style="font-size:25px;margin:4px 0 0">Thêm chương mới</h2></div><button class="btn-light" id="close-modal">Đóng ✕</button></div>
+ <div class="field"><label>Tên chương</label><input id="chapter-title" placeholder="Ví dụ: Chương 1. Cuộc gặp gỡ"></div>
+ <div class="field"><label>Nội dung chương</label><textarea id="chapter-text" placeholder="Bắt đầu viết câu chuyện của bạn..."></textarea></div>
+ <div class="panel"><div class="field"><label><input id="chapter-age-warning" type="checkbox" style="width:auto;margin-right:7px"> Hiển thị cảnh báo nội dung giới hạn độ tuổi (18+)</label><div class="notice">Cảnh báo sẽ hiển thị trước khi người đọc mở chương.</div></div></div>
+ <div class="panel" style="background:#fff8fb;border-style:dashed"><div class="field"><label><input id="chapter-lock-enabled" type="checkbox" style="width:auto;margin-right:7px"> Khóa riêng chương này bằng mật khẩu</label>
+ <div id="chapter-lock-options" class="hidden">
+ <div class="notice">Có thể chọn một hoặc nhiều loại. Nếu chọn nhiều loại, người đọc phải hoàn thành tất cả để mở chương.</div>
+ <label><input id="chapter-part-text" type="checkbox" style="width:auto;margin-right:7px"> Mật khẩu văn bản</label><div id="chapter-text-password-wrap" class="field"><input id="chapter-lock-password" type="password" autocomplete="new-password" placeholder="Nhập mật khẩu văn bản"></div>
+ <label><input id="chapter-part-image" type="checkbox" style="width:auto;margin-right:7px"> Mật khẩu hình ảnh</label><div id="chapter-image-password-wrap" class="field"><label>Ảnh gợi ý / hình ảnh chứa mật khẩu</label><input id="chapter-password-image" type="file" accept="image/*"><div id="chapter-password-image-preview" class="notice">Tải lên ảnh gợi ý hoặc ảnh chứa thông tin cần giải mã.</div><label style="margin-top:10px">Đáp án của hình ảnh</label><input id="chapter-image-answer" type="password" autocomplete="new-password" placeholder="Nhập đáp án"></div>
+ <label><input id="chapter-part-link" type="checkbox" style="width:auto;margin-right:7px"> Mật khẩu đường link</label><div id="chapter-link-password-wrap" class="field"><label>Đường link bí mật (người đọc cần nhập chính xác)</label><input id="chapter-link-password" type="url" placeholder="https://..."></div>
+ </div>
+ <label style="margin-top:10px;font-weight:500"><input id="chapter-remove-password" type="checkbox" style="width:auto;margin-right:7px" disabled> Gỡ toàn bộ mật khẩu chương</label><div class="notice">Khi sửa chương, để trống các trường mật khẩu đã đặt để giữ nguyên. Có thể thay từng thành phần hoặc kết hợp văn bản + hình ảnh + đường link.</div></div></div>
+ <div class="row"><button class="btn" id="save-chapter">Lưu chương</button><button class="btn-light" id="cancel-chapter">Hủy</button></div>
+ </div></div></div>
+<div id="chapter-unlock-modal" class="modal hidden"><div class="modal-box" style="max-width:520px"><h2 style="font-size:21px;margin:0 0 12px">Mở khóa chương</h2><p id="chapter-unlock-instruction" style="color:#846d7b;line-height:1.6">Hoàn thành các mục bên dưới để mở chương.</p><div id="unlock-image-wrap" class="hidden"><img id="chapter-unlock-image" alt="Ảnh gợi ý mật khẩu" style="display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px auto;border-radius:12px"><input id="chapter-unlock-image-answer" type="password" autocomplete="off" placeholder="Nhập đáp án hình ảnh"></div><div id="unlock-text-wrap" class="hidden"><label>Mật khẩu văn bản</label><input id="chapter-unlock-text" type="password" autocomplete="off" placeholder="Nhập mật khẩu"></div><div id="unlock-link-wrap" class="hidden"><label>Đường link mật khẩu</label><input id="chapter-unlock-link" type="url" autocomplete="off" placeholder="Nhập chính xác đường link"></div><div class="row" style="margin-top:16px"><button class="btn" id="chapter-unlock-submit">Xác nhận</button><button class="btn-light" id="chapter-unlock-cancel">Hủy</button></div></div></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),KEY='tien_oi_den_di_v2';
+let stories=[],currentId=null,chapterIndex=0;const unlockedStories=new Set(),unlockedChapters=new Set();
+try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(stories))stories=[]}catch(e){stories=[]}
+let cloudReady=false,cloudToken=sessionStorage.getItem('tien_oi_den_di_admin_token')||'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function syncToCloud(){
+ if(!cloudReady)return;
+ if(!cloudToken){cloudToken=prompt('Nhập mật khẩu quản trị Cloudflare để đồng bộ truyện lên website:')||'';if(!cloudToken)return;sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken)}
+ try{
+  const response=await fetch('/api/stories',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cloudToken},body:JSON.stringify({stories})});
+  if(response.status===401){sessionStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';alert('Mật khẩu quản trị không đúng. Dữ liệu vẫn được lưu trên trình duyệt này; hãy thử lưu lại và nhập đúng mật khẩu.');return}
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const result=await response.json();if(!result.ok)throw new Error(result.error||'Không thể đồng bộ');
+  console.info('Đã đồng bộ dữ liệu lên D1.');
+ }catch(error){console.error(error);alert('Chưa đồng bộ được lên máy chủ. Dữ liệu vẫn còn trên trình duyệt này. Hãy kiểm tra kết nối rồi thử lưu lại.')}
+}
+async function loadFromCloud(){
+ try{
+  const response=await fetch('/api/stories');if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();if(Array.isArray(data.stories)&&data.stories.length){stories=data.stories;localStorage.setItem(KEY,JSON.stringify(stories))}
+  cloudReady=true;render();
+ }catch(error){console.warn('Không tải được dữ liệu từ máy chủ:',error);cloudReady=false;render()}
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(stories));syncToCloud();return true}catch(e){alert('Bộ nhớ trình duyệt đã đầy. Hãy tải bản sao lưu hoặc dùng ảnh bìa có dung lượng nhỏ hơn.');return false}};
+async function hashPassword(value){const data=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function unlockStory(s){if(!s.passwordHash||unlockedStories.has(s.id))return true;const entered=prompt('Truyện này được khóa bằng mật khẩu. Nhập mật khẩu để tiếp tục:');if(entered===null)return false;try{const hash=await hashPassword(entered);if(hash===s.passwordHash){unlockedStories.add(s.id);return true}}catch(e){alert('Trình duyệt không hỗ trợ xác minh mật khẩu. Hãy mở website bằng trình duyệt hiện đại qua HTTPS.');return false}alert('Mật khẩu chưa chính xác.');return false}
+const get=id=>stories.find(s=>s.id===id);
+const current=()=>get(currentId);
+function latestChapterTime(s){return (s.chapters||[]).reduce((latest,c)=>Math.max(latest,Number(c.createdAt||c.updatedAt||0)),0)}
+function newestFirst(list){return list.slice().sort((a,b)=>latestChapterTime(b)-latestChapterTime(a)||Number(b.createdAt||0)-Number(a.createdAt||0))}
+function parseTags(value){return String(value||'').split(',').map(t=>t.trim().replace(/^#+/, '')).filter(Boolean).slice(0,20)}
+function renderTags(tags){return (tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}
+function cover(s){return s.cover?`<div class="cover" style="padding:0"><img src="${s.cover}" alt="Bìa ${esc(s.title)}" style="width:100%;height:100%;object-fit:cover"></div>`:`<div class="cover"><span>${esc(s.title)}</span></div>`}
+function card(s){return `<article class="book" data-open="${s.id}">${cover(s)}<div class="book-info"><p class="book-title">${esc(s.title)}</p><div class="desc">${esc(s.desc||'Chưa có lời giới thiệu.')}</div><span class="tag">${esc(s.genre)}</span><span class="tag">${esc(s.status)}</span>${renderTags(s.tags)}${s.ageWarning?'<span class="tag" style="background:#fff0e8;color:#a34b28">Cảnh báo 18+</span>':''}<div class="desc" style="margin-top:8px">${s.chapters.length} chương</div></div></article>`}
+function render(){
+ $('featured').innerHTML=stories.length?newestFirst(stories).slice(0,4).map(card).join(''):'<div class="empty">Chưa có tác phẩm nào. Hãy bắt đầu sáng tác nhé! ✿</div>';
+ const q=$('search').value.toLocaleLowerCase('vi'),g=$('filter').value;
+ const found=newestFirst(stories.filter(s=>s.title.toLocaleLowerCase('vi').includes(q)&&(!g||s.genre===g)));
+ $('books').innerHTML=found.length?found.map(card).join(''):'<div class="empty">Không tìm thấy truyện phù hợp.</div>';
+ $('count').textContent=stories.length+' tác phẩm';
+ $('manage-list').innerHTML=stories.length?newestFirst(stories).map(s=>`<div class="chapter"><div style="min-width:0"><b>${esc(s.title)}</b><div class="desc">${s.chapters.length} chương · ${esc(s.status)}</div></div><div class="row" style="flex:0 0 auto"><button class="btn-light" data-edit="${s.id}">Mở</button><button class="btn-light" data-delete="${s.id}">Xóa</button></div></div>`).join(''):'<div class="empty">Bạn chưa tạo truyện nào.</div>';
+}
+function page(name){
+ ['home','library','manage','detail','reader'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
+ document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ if(['home','library','manage'].includes(name))render();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function openStory(id){
+ currentId=id;const s=current();if(!s)return;
+ $('detail-content').innerHTML=`<div style="max-width:680px;margin:auto">${cover(s)}<div style="padding:17px 0"><span class="tag">${esc(s.genre)}</span><span class="tag">${esc(s.status)}</span>${renderTags(s.tags)}${s.ageWarning?'<div class="notice" style="margin-top:12px;color:#a34b28">⚠ Truyện có cảnh báo nội dung giới hạn độ tuổi (18+).</div>':''}<h2 style="font-size:30px;margin:12px 0">${esc(s.title)}</h2><p style="color:#846d7b;line-height:1.8;white-space:pre-wrap">${esc(s.desc||'Chưa có giới thiệu.')}</p><div class="section-head" style="margin-top:26px"><h2 style="font-size:21px;margin:0">Danh sách chương</h2><button class="btn" id="add-chapter">＋ Thêm chương</button></div><div>${s.chapters.length?s.chapters.map((c,i)=>`<div class="chapter"><span>${esc(c.title)}${c.ageWarning?'<span class="tag" style="background:#fff0e8;color:#a34b28">Cảnh báo nội dung</span>':''}${(c.passwordHash||c.passwordParts?.length)?'<span class="tag">🔒 Có mật khẩu</span>':''}</span><div class="row" style="flex:0 0 auto"><button data-read="${i}">Đọc →</button><button data-ch-edit="${i}">Sửa</button><button data-ch-delete="${i}">Xóa</button></div></div>`).join(''):'<div class="empty">Chưa có chương. Hãy thêm chương đầu tiên!</div>'}</div><div class="row" style="margin-top:20px"><button class="btn-light" id="edit-story">Chỉnh sửa truyện</button><button class="btn-light" id="delete-story">Xóa truyện</button></div></div></div>`;
+ page('detail');
+}
+function showEditStory(){
+ const s=current();if(!s)return;
+ $('detail-content').innerHTML=`<div style="max-width:760px;margin:auto"><button class="btn-light" id="cancel-edit">← Quay lại truyện</button><div class="panel" style="margin-top:16px"><div class="eyebrow">GÓC SÁNG TÁC</div><h2 style="margin-top:8px">Chỉnh sửa tác phẩm</h2>
+ <div class="field"><label>Tên truyện *</label><input id="edit-title" maxlength="120" value="${esc(s.title)}"></div>
+ <div class="field"><label>Văn án / Giới thiệu</label><textarea id="edit-desc">${esc(s.desc||'')}</textarea></div>
+ <div class="row"><div class="field"><label>Thể loại</label><select id="edit-genre">${['Ngôn tình','Boylove','Girllove','Hiện đại','Thanh xuân','Trinh thám','Fantasy','Khác'].map(g=>`<option ${s.genre===g?'selected':''}>${g}</option>`).join('')}</select></div><div class="field"><label>Trạng thái</label><select id="edit-status">${['Đang sáng tác','Đã hoàn thành','Tạm ngưng'].map(v=>`<option ${s.status===v?'selected':''}>${v}</option>`).join('')}</select></div></div>
+ <div class="field"><label><input id="edit-age-warning" type="checkbox" style="width:auto;margin-right:7px" ${s.ageWarning?'checked':''}> Hiển thị cảnh báo nội dung giới hạn độ tuổi (18+)</label></div>
+ <div class="field"><label>Tag / Thẻ nội dung</label><input id="edit-tags" value="${esc((s.tags||[]).map(t=>'#'+t).join(', '))}" placeholder="Ví dụ: #ngược, #chữa lành, #hiện đại"><div class="notice">Nhập nhiều tag, cách nhau bằng dấu phẩy.</div></div>
+ <div class="panel" style="background:#fff8fb;border-style:dashed"><div class="field"><label>Khóa truy cập</label>${s.passwordHash?'<div class="notice">Truyện hiện đang được khóa bằng mật khẩu.</div>':'<div class="notice">Truyện hiện chưa đặt mật khẩu.</div>'}<input id="edit-lock-password" type="password" autocomplete="new-password" placeholder="${s.passwordHash?'Nhập mật khẩu mới để thay đổi':'Đặt mật khẩu truy cập'}"><label style="margin-top:10px;font-weight:500"><input id="edit-remove-password" type="checkbox" style="width:auto;margin-right:7px" ${s.passwordHash?'':'disabled'}> Gỡ mật khẩu hiện tại</label><div class="notice">Để trống ô mật khẩu nếu muốn giữ nguyên cài đặt hiện tại.</div></div></div>
+ <div class="field"><label>Thay ảnh bìa (không bắt buộc)</label><input id="edit-cover" type="file" accept="image/*">${s.cover?'<div class="notice">Truyện hiện có ảnh bìa. Để nguyên nếu không muốn thay đổi.</div>':''}</div>
+ <div class="row"><button class="btn" id="save-edit">Lưu thay đổi</button><button class="btn-light" id="cancel-edit-2">Hủy</button></div></div></div>`;
+}
+async function askChapterPassword(c){return new Promise(resolve=>{const parts=c.passwordParts||[{type:c.passwordMode==='image'?'image':'text',hash:c.passwordHash,image:c.passwordImage}];const has=t=>parts.some(p=>p.type===t);$('unlock-text-wrap').classList.toggle('hidden',!has('text'));$('unlock-image-wrap').classList.toggle('hidden',!has('image'));$('unlock-link-wrap').classList.toggle('hidden',!has('link'));const ip=parts.find(p=>p.type==='image');$('chapter-unlock-image').src=ip?.image||'';$('chapter-unlock-text').value='';$('chapter-unlock-image-answer').value='';$('chapter-unlock-link').value='';$('chapter-unlock-instruction').textContent=parts.length>1?'Chương này sử dụng nhiều lớp mật khẩu. Hãy hoàn thành tất cả mục bên dưới.':'Nhập thông tin mật khẩu để tiếp tục.';const modal=$('chapter-unlock-modal');modal.classList.remove('hidden');const finish=v=>{modal.classList.add('hidden');$('chapter-unlock-submit').onclick=null;$('chapter-unlock-cancel').onclick=null;resolve(v)};$('chapter-unlock-submit').onclick=()=>finish({text:$('chapter-unlock-text').value,image:$('chapter-unlock-image-answer').value,link:$('chapter-unlock-link').value});$('chapter-unlock-cancel').onclick=()=>finish(null)})}
+async function unlockChapter(s,c,i){const key=s.id+':'+i;if(c.ageWarning&&!confirm('Chương này có cảnh báo nội dung giới hạn độ tuổi. Bạn có muốn tiếp tục không?'))return false;if(!(c.passwordHash||c.passwordParts?.length)||unlockedChapters.has(key))return true;const entered=await askChapterPassword(c);if(entered===null)return false;try{const parts=c.passwordParts||[{type:c.passwordMode==='image'?'image':'text',hash:c.passwordHash,image:c.passwordImage}];for(const part of parts){let value=part.type==='text'?entered.text:part.type==='image'?entered.image:entered.link;if(part.type==='link'){if(value.trim()!==part.value)return false}else if(await hashPassword(value.trim())!==part.hash){alert('Một hoặc nhiều thông tin mật khẩu chưa chính xác.');return false}}unlockedChapters.add(key);return true}catch(e){alert('Không thể xác minh mật khẩu trên trình duyệt này.');return false}}
+async function readChapter(i){const s=current();if(!s||!s.chapters[i])return;if(!(await unlockStory(s)))return;const c=s.chapters[i];if(!(await unlockChapter(s,c,i)))return;chapterIndex=i;$('reader-book').textContent=s.title;$('reader-title').textContent=c.title;$('reader-text').textContent=c.text;$('prev').disabled=i===0;$('next').disabled=i===s.chapters.length-1;$('prev').style.opacity=i===0?'.4':'1';$('next').style.opacity=i===s.chapters.length-1?'.4':'1';page('reader')}
+function showChapterModal(index=null){
+ const s=current();if(!s)return;const c=index===null?{}:s.chapters[index];$('chapter-modal').classList.remove('hidden');$('chapter-modal').querySelector('h2').textContent=index===null?'Thêm chương mới':'Chỉnh sửa chương';$('chapter-title').value=c.title||'';$('chapter-text').value=c.text||'';$('chapter-age-warning').checked=!!c.ageWarning;
+ const parts=c.passwordParts||(c.passwordHash?[{type:c.passwordMode==='image'?'image':'text',hash:c.passwordHash,image:c.passwordImage}]:[]);const types=parts.map(p=>p.type);$('chapter-lock-enabled').checked=parts.length>0;$('chapter-lock-options').classList.toggle('hidden',!parts.length);$('chapter-part-text').checked=types.includes('text');$('chapter-part-image').checked=types.includes('image');$('chapter-part-link').checked=types.includes('link');$('chapter-lock-password').value='';$('chapter-image-answer').value='';$('chapter-link-password').value='';$('chapter-password-image').value='';const img=parts.find(p=>p.type==='image');$('chapter-password-image-preview').textContent=img?.image?'Đã có ảnh gợi ý. Tải ảnh mới lên nếu muốn thay.':'Tải lên ảnh gợi ý hoặc ảnh chứa thông tin cần giải mã.';$('chapter-remove-password').checked=false;$('chapter-remove-password').disabled=!parts.length;
+ updateChapterPasswordMode();$('save-chapter').dataset.index=index===null?'':String(index);
+}
+document.addEventListener('click',e=>{
+ const nav=e.target.closest('[data-page]');if(nav){page(nav.dataset.page);return}
+ const go=e.target.closest('[data-go]');if(go){page(go.dataset.go);return}
+ const open=e.target.closest('[data-open]');if(open){openStory(open.dataset.open);return}
+ const edit=e.target.closest('[data-edit]');if(edit){openStory(edit.dataset.edit);return}
+ const del=e.target.closest('[data-delete]');if(del){if(confirm('Xóa tác phẩm này cùng toàn bộ chương?')){stories=stories.filter(s=>s.id!==del.dataset.delete);save();render()}return}
+ const read=e.target.closest('[data-read]');if(read){readChapter(+read.dataset.read);return}
+ const ce=e.target.closest('[data-ch-edit]');if(ce){showChapterModal(+ce.dataset.chEdit);return}
+ const cd=e.target.closest('[data-ch-delete]');if(cd){if(confirm('Xóa chương này?')){current().chapters.splice(+cd.dataset.chDelete,1);save();openStory(currentId)}return}
+});
+$('create-book').onclick=async()=>{
+ const title=$('new-title').value.trim();if(!title){alert('Bạn hãy nhập tên truyện nhé!');return}
+ const lockEnabled=$('new-lock-enabled').checked,lockPassword=$('new-lock-password').value;if(lockEnabled&&lockPassword.length<4){alert('Mật khẩu cần có ít nhất 4 ký tự.');return}
+ let passwordHash='';if(lockEnabled)passwordHash=await hashPassword(lockPassword);
+ let coverData='';
+ const file=$('new-cover').files[0];
+ if(file){if(file.size>1200000){alert('Ảnh bìa nên nhỏ hơn 1,2 MB để tránh đầy bộ nhớ.');return}coverData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+ stories.push({id:Date.now().toString(),title,desc:$('new-desc').value.trim(),genre:$('new-genre').value,status:$('new-status').value,tags:parseTags($('new-tags').value),ageWarning:$('new-age-warning').checked,cover:coverData,passwordHash,createdAt:Date.now(),chapters:[]});
+ if(save()){ $('new-title').value='';$('new-desc').value='';$('new-tags').value='';$('new-cover').value='';$('new-lock-enabled').checked=false;$('new-lock-password').value='';$('new-age-warning').checked=false;$('new-lock-password').disabled=true;render();alert('Đã tạo truyện!');page('manage')}
+};
+$('search').oninput=render;$('filter').onchange=render;$('new-lock-enabled').onchange=e=>{$('new-lock-password').disabled=!e.target.checked;if(!e.target.checked)$('new-lock-password').value=''};
+$('detail-content').onchange=e=>{if(e.target.id==='edit-remove-password'){$('edit-lock-password').disabled=e.target.checked;if(e.target.checked)$('edit-lock-password').value=''}};
+$('detail-content').onclick=async e=>{
+ if(e.target.id==='cancel-edit'||e.target.id==='cancel-edit-2'){openStory(currentId);return}
+ if(e.target.id==='save-edit'){
+  const s=current(),title=$('edit-title').value.trim();if(!title)return alert('Tên truyện không được để trống.');
+  let coverData=s.cover;const file=$('edit-cover').files[0];
+  if(file){if(file.size>1200000)return alert('Ảnh bìa nên nhỏ hơn 1,2 MB.');coverData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+  const newPassword=$('edit-lock-password').value,removePassword=$('edit-remove-password').checked;if(newPassword&&newPassword.length<4)return alert('Mật khẩu cần có ít nhất 4 ký tự.');
+  if(newPassword){s.passwordHash=await hashPassword(newPassword);unlockedStories.delete(s.id)}else if(removePassword){delete s.passwordHash;unlockedStories.delete(s.id)}
+  s.title=title;s.desc=$('edit-desc').value.trim();s.genre=$('edit-genre').value;s.status=$('edit-status').value;s.tags=parseTags($('edit-tags').value);s.ageWarning=$('edit-age-warning').checked;s.cover=coverData;
+  if(save())openStory(currentId);return;
+ }
+ if(e.target.id==='add-chapter')showChapterModal();
+ if(e.target.id==='edit-story'){showEditStory();}
+ if(e.target.id==='delete-story'&&confirm('Xóa truyện và toàn bộ chương?')){stories=stories.filter(s=>s.id!==currentId);save();page('library')}
+};
+$('close-modal').onclick=()=>$('chapter-modal').classList.add('hidden');$('cancel-chapter').onclick=()=>$('chapter-modal').classList.add('hidden');
+function updateChapterPasswordMode(){ $('chapter-text-password-wrap').classList.toggle('hidden',!$('chapter-part-text').checked);$('chapter-image-password-wrap').classList.toggle('hidden',!$('chapter-part-image').checked);$('chapter-link-password-wrap').classList.toggle('hidden',!$('chapter-part-link').checked) }
+$('chapter-lock-enabled').onchange=e=>{$('chapter-lock-options').classList.toggle('hidden',!e.target.checked);if(!e.target.checked){$('chapter-part-text').checked=false;$('chapter-part-image').checked=false;$('chapter-part-link').checked=false}updateChapterPasswordMode()};
+['chapter-part-text','chapter-part-image','chapter-part-link'].forEach(id=>$(id).onchange=updateChapterPasswordMode);
+$('chapter-password-image').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>1200000){alert('Ảnh mật khẩu nên nhỏ hơn 1,2 MB.');e.target.value='';return}const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});$('chapter-password-image-preview').innerHTML='';const img=document.createElement('img');img.src=data;img.style='max-width:100%;max-height:180px;border-radius:10px;margin-top:8px';$('chapter-password-image-preview').appendChild(img)};
+$('chapter-remove-password').onchange=e=>{if(e.target.checked){$('chapter-lock-enabled').checked=false;$('chapter-lock-options').classList.add('hidden')}};
+$('save-chapter').onclick=async()=>{
+ const title=$('chapter-title').value.trim(),text=$('chapter-text').value.trim();if(!title||!text)return alert('Hãy nhập tên chương và nội dung chương.');const s=current(),idx=$('save-chapter').dataset.index,old=idx===''?{}:s.chapters[+idx],remove=$('chapter-remove-password').checked,enabled=$('chapter-lock-enabled').checked;let passwordParts=old.passwordParts||(old.passwordHash?[{type:old.passwordMode==='image'?'image':'text',hash:old.passwordHash,image:old.passwordImage}]:[]);
+ if(remove||!enabled)passwordParts=[];else{const selected=[];for(const type of ['text','image','link']){const checked=$('chapter-part-'+type).checked;if(!checked)continue;const prior=passwordParts.find(p=>p.type===type);if(type==='text'){const v=$('chapter-lock-password').value.trim();if(v){if(v.length<4)return alert('Mật khẩu văn bản cần ít nhất 4 ký tự.');selected.push({type,hash:await hashPassword(v)})}else if(prior)selected.push(prior);else return alert('Hãy nhập mật khẩu văn bản.')}else if(type==='image'){const f=$('chapter-password-image').files[0],answer=$('chapter-image-answer').value.trim();let image=prior?.image||'';if(f){if(f.size>1200000)return alert('Ảnh mật khẩu nên nhỏ hơn 1,2 MB.');image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})}if(!image)return alert('Hãy tải ảnh gợi ý lên.');let hash=prior?.hash||'';if(answer)hash=await hashPassword(answer);if(!hash)return alert('Hãy nhập đáp án cho hình ảnh.');selected.push({type,image,hash})}else{const v=$('chapter-link-password').value.trim();if(v){try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw Error()}catch{return alert('Hãy nhập một đường link hợp lệ bắt đầu bằng http:// hoặc https://.')}selected.push({type,value:v})}else if(prior)selected.push(prior);else return alert('Hãy nhập đường link mật khẩu.')}}if(!selected.length)return alert('Hãy chọn ít nhất một loại mật khẩu.');passwordParts=selected}
+ const chapter={...old,title,text,ageWarning:$('chapter-age-warning').checked,passwordParts};delete chapter.passwordHash;delete chapter.passwordMode;delete chapter.passwordImage;if(idx==='')s.chapters.push({...chapter,createdAt:Date.now()});else s.chapters[+idx]={...chapter,updatedAt:Date.now()};if(save()){$('chapter-modal').classList.add('hidden');openStory(currentId)}
+};
+$('back-detail').onclick=()=>page('detail');$('prev').onclick=()=>readChapter(chapterIndex-1);$('next').onclick=()=>readChapter(chapterIndex+1);
+$('export-data').onclick=()=>{const blob=new Blob([JSON.stringify({app:'TienOiDenDi',version:2,stories},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tien-oi-den-di-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('import-button').onclick=()=>$('import-file').click();
+$('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text()),incoming=Array.isArray(data)?data:data.stories;if(!Array.isArray(incoming))throw Error();if(!confirm('Nhập bản sao lưu sẽ thay thế danh sách truyện hiện tại. Tiếp tục?'))return;stories=incoming;save();render();alert('Đã nhập dữ liệu.')}catch(err){alert('Tệp sao lưu không hợp lệ.')}e.target.value=''};
+render();
+loadFromCloud();
+})();
+</script>
+</body>
+</html>
