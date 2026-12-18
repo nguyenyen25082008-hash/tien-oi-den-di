@@ -68,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const action = String(body.action || "");
     if (action === "adminStatus") {
-      const configured = !!((env.ADMIN_USERNAME_1 && env.ADMIN_TOKEN_1) || (env.ADMIN_USERNAME_2 && env.ADMIN_TOKEN_2) || (env.ADMIN_USERNAME && env.ADMIN_TOKEN));
+      const configured = !!((env.ADMIN_USERNAME_1 && env.ADMIN_TOKEN_1) && (env.ADMIN_USERNAME_2 && env.ADMIN_TOKEN_2));
       return json({ok:true,configured});
     }
     if (action === "adminRegister") {
@@ -79,8 +79,7 @@ export async function onRequestPost({ request, env }) {
       const password=String(body.password||"");
       const accounts=[
         {username:env.ADMIN_USERNAME_1,token:env.ADMIN_TOKEN_1},
-        {username:env.ADMIN_USERNAME_2,token:env.ADMIN_TOKEN_2},
-        {username:env.ADMIN_USERNAME,token:env.ADMIN_TOKEN}
+        {username:env.ADMIN_USERNAME_2,token:env.ADMIN_TOKEN_2}
       ].filter(x=>x.username&&x.token);
       const matched=accounts.find(x=>String(x.username).toLowerCase()===login.toLowerCase()&&x.token===password);
       if(!matched)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
