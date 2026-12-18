@@ -104,7 +104,8 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
  <div class="row" style="margin:15px 0"><button class="btn" id="reader-tab">Độc giả</button><button class="btn-light" id="owner-tab">Quản trị viên</button></div>
  <div id="reader-auth">
   <p class="notice">Tài khoản độc giả dùng để lưu truyện, bình chọn và bình luận.</p>
-  <div class="field"><label>Tên tài khoản</label><input id="reader-username" autocomplete="username" placeholder="4–24 ký tự, chữ không dấu hoặc số"></div>
+  <div class="field"><label>Tên tài khoản hoặc email</label><input id="reader-username" autocomplete="username" placeholder="Nhập tên tài khoản hoặc email"></div>
+  <div class="field hidden" id="reader-email-wrap"><label>Email *</label><input id="reader-email" type="email" autocomplete="email" placeholder="name@example.com"></div>
   <div class="field"><label>Mật khẩu</label><input id="reader-password" type="password" autocomplete="current-password" placeholder="Ít nhất 8 ký tự"></div>
   <div class="field hidden" id="reader-display-wrap"><label>Tên hiển thị</label><input id="reader-display" maxlength="40" placeholder="Tên độc giả sẽ hiển thị khi bình luận"></div>
   <div class="row"><button class="btn" id="reader-login">Đăng nhập</button><button class="btn-light" id="reader-register">Tạo tài khoản</button></div>
@@ -143,7 +144,7 @@ const readerApi=async(action,data={})=>{const r=await fetch('/api/auth',{method:
 function refreshAccountButton(){const b=$('account-open');if(b)b.textContent=readerUser?readerUser.display_name||readerUser.displayName||readerUser.username:'Đăng nhập';$('account-logout').classList.toggle('hidden',!readerUser)}
 async function restoreReaderSession(){if(!readerToken){refreshAccountButton();return}try{const d=await readerApi('me');readerUser=d.user;refreshAccountButton()}catch(e){readerToken='';localStorage.removeItem('tien_oi_den_di_reader_token');readerUser=null;refreshAccountButton()}}
 function openAccount(tab='reader'){$('account-modal').classList.remove('hidden');$('reader-auth').classList.toggle('hidden',tab!=='reader');$('owner-auth').classList.toggle('hidden',tab!=='owner');$('reader-tab').className=tab==='reader'?'btn':'btn-light';$('owner-tab').className=tab==='owner'?'btn':'btn-light'}
-async function readerAuth(action){try{const d=await readerApi(action,{username:$('reader-username').value.trim(),password:$('reader-password').value,displayName:$('reader-display').value.trim()});readerToken=d.token;localStorage.setItem('tien_oi_den_di_reader_token',readerToken);readerUser=d.user;$('account-modal').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId);alert(action==='register'?'Tài khoản đã được tạo!':'Đăng nhập thành công!')}catch(e){alert(e.message)}}
+async function readerAuth(action){try{const d=await readerApi(action,{username:$('reader-username').value.trim(),email:$('reader-email').value.trim(),password:$('reader-password').value,displayName:$('reader-display').value.trim()});readerToken=d.token;localStorage.setItem('tien_oi_den_di_reader_token',readerToken);readerUser=d.user;$('account-modal').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId);alert(action==='register'?'Tài khoản đã được tạo!':'Đăng nhập thành công!')}catch(e){alert(e.message)}}
 async function readerFeature(action,storyId){if(!readerUser){openAccount('reader');alert('Hãy đăng nhập tài khoản độc giả để sử dụng tính năng này.');return null}try{return await readerApi(action,{storyId})}catch(e){alert(e.message);return null}}
 
 const adminEntryRequested=new URLSearchParams(location.search).get('admin')==='1';
@@ -306,8 +307,8 @@ $('account-open').onclick=()=>openAccount('reader');
 $('account-close').onclick=()=>$('account-modal').classList.add('hidden');
 $('reader-tab').onclick=()=>openAccount('reader');$('owner-tab').onclick=()=>openAccount('owner');
 $('reader-display-wrap').classList.add('hidden');
-$('reader-register').onclick=()=>{$('reader-display-wrap').classList.remove('hidden');readerAuth('register')};
-$('reader-login').onclick=()=>readerAuth('login');
+$('reader-register').onclick=()=>{$('reader-display-wrap').classList.remove('hidden');$('reader-email-wrap').classList.remove('hidden');$('reader-email').required=true;$('reader-password').autocomplete='new-password';readerAuth('register')};
+$('reader-login').onclick=()=>{ $('reader-email-wrap').classList.add('hidden');$('reader-display-wrap').classList.add('hidden');$('reader-email').required=false;$('reader-password').autocomplete='current-password';readerAuth('login')};
 $('owner-login').onclick=async()=>{const token=$('owner-password').value;if(!token)return alert('Nhập mật khẩu quản trị.');try{if(await verifyAdminToken(token)){cloudToken=token;sessionStorage.setItem('tien_oi_den_di_admin_token',token);setAdminMode(true);$('account-modal').classList.add('hidden');alert('Đăng nhập quản trị thành công!')}else alert('Mật khẩu quản trị không đúng.')}catch(e){alert('Chưa xác minh được mật khẩu quản trị.')}};
 $('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token');refreshAccountButton();if(currentId)openStory(currentId)};
 $('admin-login').onclick=loginAdmin;
