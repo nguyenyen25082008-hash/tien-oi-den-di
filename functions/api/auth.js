@@ -64,11 +64,11 @@ export async function onRequestPost({ request, env }) {
     if (action === "login") {
       const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const user = await db.prepare("SELECT id,username,display_name,salt,password_hash FROM reader_users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE").bind(username, username).first();
+      const user = await db.prepare("SELECT id,username,display_name,email,profile_image,salt,password_hash FROM reader_users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE").bind(username, username).first();
       if (!user || await passwordHash(password, user.salt) !== user.password_hash) return json({ok:false,error:"Tên tài khoản hoặc mật khẩu không đúng."}, 401);
       const token = randomToken();
       await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), user.id, Math.floor(Date.now()/1000)+2592000).run();
-      return json({ok:true,token,user:{id:user.id,username:user.username,displayName:user.display_name}});
+      return json({ok:true,token,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image||null}});
     }
     const user = await sessionUser(request, db);
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
