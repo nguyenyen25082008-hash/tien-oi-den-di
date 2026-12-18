@@ -73,6 +73,12 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), user.id, Math.floor(Date.now()/1000)+2592000).run();
       return json({ok:true,token,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image||null}});
     }
+    if(action==="deleteComment" && env.ADMIN_TOKEN && (request.headers.get("Authorization")||"")==="Bearer "+env.ADMIN_TOKEN){
+      const id=String(body.commentId||"");
+      await db.prepare("DELETE FROM reader_comments WHERE id=?").bind(id).run();
+      await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
+      return json({ok:true});
+    }
     const user = await sessionUser(request, db);
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
     if (action === "me") return json({ok:true,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image}});
@@ -171,9 +177,7 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "deleteComment") {
       const id=String(body.commentId||"");
-      const bearer=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
-      if(env.ADMIN_TOKEN && bearer===env.ADMIN_TOKEN) await db.prepare("DELETE FROM reader_comments WHERE id=?").bind(id).run();
-      else await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
+      await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
       await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
       return json({ok:true});
     }
