@@ -24,15 +24,17 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_history (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, read_at INTEGER NOT NULL, PRIMARY KEY(user_id, story_id, chapter_index))")
   ]);
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN email TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reader_users ADD COLUMN profile_image TEXT").run(); } catch (e) {}
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function sessionUser(request, db) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
-  const row = await db.prepare("SELECT u.id, u.username, u.display_name FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token), Math.floor(Date.now()/1000)).first();
+  const row = await db.prepare("SELECT u.id, u.username, u.display_name, u.email, u.profile_image FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token), Math.floor(Date.now()/1000)).first();
   return row || null;
 }
 export async function onRequestPost({ request, env }) {
@@ -70,7 +72,32 @@ export async function onRequestPost({ request, env }) {
     }
     const user = await sessionUser(request, db);
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
-    if (action === "me") return json({ok:true,user});
+    if (action === "me") return json({ok:true,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image}});
+    if (action === "profile") {
+      const displayName=String(body.displayName||"").trim().slice(0,40);
+      const profileImage=String(body.profileImage||"");
+      if(!displayName) return json({ok:false,error:"Tên hiển thị không được để trống."},400);
+      if(profileImage.length>700000) return json({ok:false,error:"Ảnh đại diện quá lớn. Hãy chọn ảnh nhỏ hơn."},400);
+      await db.prepare("UPDATE reader_users SET display_name=?,profile_image=? WHERE id=?").bind(displayName,profileImage||null,user.id).run();
+      return json({ok:true,user:{id:user.id,username:user.username,displayName,email:user.email,profileImage:profileImage||null}});
+    }
+    if (action === "changePassword") {
+      const oldPassword=String(body.oldPassword||""),newPassword=String(body.newPassword||"");
+      if(newPassword.length<8||newPassword.length>128) return json({ok:false,error:"Mật khẩu mới cần có ít nhất 8 ký tự."},400);
+      const row=await db.prepare("SELECT salt,password_hash FROM reader_users WHERE id=?").bind(user.id).first();
+      if(!row||await passwordHash(oldPassword,row.salt)!==row.password_hash) return json({ok:false,error:"Mật khẩu hiện tại không đúng."},400);
+      const salt=randomToken().slice(0,32),hash=await passwordHash(newPassword,salt);
+      await db.prepare("UPDATE reader_users SET salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
+      return json({ok:true});
+    }
+    if (action === "history") {
+      if(body.storyId){
+        const storyId=String(body.storyId).slice(0,100),chapterIndex=Math.max(0,Math.floor(Number(body.chapterIndex)||0));
+        await db.prepare("INSERT INTO reader_history(user_id,story_id,chapter_index,read_at) VALUES(?,?,?,?) ON CONFLICT(user_id,story_id,chapter_index) DO UPDATE SET read_at=excluded.read_at").bind(user.id,storyId,chapterIndex,Date.now()).run();
+      }
+      const rows=await db.prepare("SELECT story_id AS storyId,chapter_index AS chapterIndex,read_at AS readAt FROM reader_history WHERE user_id=? ORDER BY read_at DESC LIMIT 100").bind(user.id).all();
+      return json({ok:true,history:rows.results||[]});
+    }
     if (action === "logout") {
       const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
       await db.prepare("DELETE FROM reader_sessions WHERE token_hash=?").bind(await digest(token)).run();
