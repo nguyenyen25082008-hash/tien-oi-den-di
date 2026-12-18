@@ -15,7 +15,7 @@ async function digest(value) {
 }
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 210000, hash: "SHA-256" }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return hex(bits);
 }
 async function schema(db) {
@@ -124,6 +124,6 @@ export async function onRequestPost({ request, env }) {
     return json({ok:false,error:"Thao tác không hợp lệ."},400);
   } catch (error) {
     console.error("Reader auth API error:", error);
-    return json({ok:false,error:"Lỗi máy chủ: "+String(error?.message || error)},500);
+    return json({ok:false,error:"Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại."},500);
   }
 }
