@@ -242,15 +242,18 @@ function refreshAccountButton(){const b=$('account-open');const area=$('account-
 async function restoreReaderSession(){if(!readerToken){refreshAccountButton();return}try{const d=await readerApi('me');readerUser=d.user;refreshAccountButton()}catch(e){readerToken='';localStorage.removeItem('tien_oi_den_di_reader_token');readerUser=null;refreshAccountButton()}}
 function openAccount(tab='reader'){$('account-modal').classList.remove('hidden');$('reader-auth').classList.toggle('hidden',tab!=='reader');$('owner-auth').classList.toggle('hidden',tab!=='owner');$('reader-tab').className=tab==='reader'?'btn':'btn-light';$('owner-tab').className=tab==='owner'?'btn':'btn-light'}
 async function readerAuth(action){try{const d=await readerApi(action,{username:$('reader-username').value.trim(),email:$('reader-email').value.trim(),password:$('reader-password').value,displayName:$('reader-display').value.trim()});readerToken=d.token;localStorage.setItem('tien_oi_den_di_reader_token',readerToken);const profile=await readerApi('me');readerUser=profile.user;$('account-modal').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId);alert(action==='register'?'Tài khoản đã được tạo!':'Đăng nhập thành công!')}catch(e){alert(e.message)}}
+window.openAccount=openAccount;window.readerAuth=readerAuth;
 async function readerFeature(action,storyId){if(!readerUser){openAccount('reader');alert('Hãy đăng nhập tài khoản độc giả để sử dụng tính năng này.');return null}try{return await readerApi(action,{storyId})}catch(e){alert(e.message);return null}}
 
 const adminEntryRequested=new URLSearchParams(location.search).get('admin')==='1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+window.verifyAdminToken=verifyAdminToken;
 async function verifyAdminToken(token){
  const response=await fetch('/api/stories',{method:'POST',headers:{'Authorization':'Bearer '+token}});
  if(!response.ok)return false;
  return (await response.json()).ok===true;
 }
+window.setAdminMode=setAdminMode;
 function setAdminMode(enabled){
  adminAuthenticated=enabled;
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!enabled));
