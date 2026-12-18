@@ -23,6 +23,7 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, profile_image TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, username TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS admin_password_overrides (username TEXT PRIMARY KEY COLLATE NOCASE, salt TEXT NOT NULL, password_hash TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS site_notifications (id TEXT PRIMARY KEY, recipient_id TEXT NOT NULL, actor_id TEXT NOT NULL, kind TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER, target_id TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS chapter_likes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
     db.prepare("CREATE TABLE IF NOT EXISTS chapter_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
@@ -81,8 +82,13 @@ export async function onRequestPost({ request, env }) {
         {username:env.ADMIN_USERNAME_1,token:env.ADMIN_TOKEN_1},
         {username:env.ADMIN_USERNAME_2,token:env.ADMIN_TOKEN_2}
       ].filter(x=>x.username&&x.token);
-      const matched=accounts.find(x=>String(x.username).toLowerCase()===login.toLowerCase()&&x.token===password);
+      const matched=accounts.find(x=>String(x.username).toLowerCase()===login.toLowerCase());
       if(!matched)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
+      const override=await db.prepare("SELECT salt,password_hash FROM admin_password_overrides WHERE username=? COLLATE NOCASE").bind(String(matched.username)).first();
+      const passwordOK=override
+        ? await passwordHash(password,override.salt)===override.password_hash
+        : matched.token===password;
+      if(!passwordOK)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
       let profile=await db.prepare("SELECT id,username,email,display_name,profile_image FROM admin_users WHERE username=? COLLATE NOCASE").bind(String(matched.username)).first();
       if(!profile){
         const id=crypto.randomUUID(),salt=randomToken().slice(0,32),placeholder=randomToken();
@@ -135,13 +141,28 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "changePassword") {
       const oldPassword=String(body.oldPassword||""),newPassword=String(body.newPassword||"");
-      if(user.is_admin)return json({ok:false,error:"Mật khẩu admin được quản lý trong Cloudflare. Hãy đổi giá trị ADMIN_TOKEN_1 hoặc ADMIN_TOKEN_2 tại đó."},400);
       if(newPassword.length<8||newPassword.length>128) return json({ok:false,error:"Mật khẩu mới cần có ít nhất 8 ký tự."},400);
-      const row=user.is_admin?await db.prepare("SELECT salt,password_hash FROM admin_users WHERE id='__admin__'").first():await db.prepare("SELECT salt,password_hash FROM reader_users WHERE id=?").bind(user.id).first();
+      if(user.is_admin){
+        const username=String(user.username||"");
+        const accounts=[
+          {username:env.ADMIN_USERNAME_1,token:env.ADMIN_TOKEN_1},
+          {username:env.ADMIN_USERNAME_2,token:env.ADMIN_TOKEN_2}
+        ].filter(x=>x.username&&x.token);
+        const account=accounts.find(x=>String(x.username).toLowerCase()===username.toLowerCase());
+        if(!account)return json({ok:false,error:"Không xác định được tài khoản quản trị."},400);
+        const current=await db.prepare("SELECT salt,password_hash FROM admin_password_overrides WHERE username=? COLLATE NOCASE").bind(username).first();
+        const valid=current
+          ? await passwordHash(oldPassword,current.salt)===current.password_hash
+          : account.token===oldPassword;
+        if(!valid)return json({ok:false,error:"Mật khẩu hiện tại không đúng."},400);
+        const salt=randomToken().slice(0,32),hash=await passwordHash(newPassword,salt);
+        await db.prepare("INSERT INTO admin_password_overrides(username,salt,password_hash,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(username) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,updated_at=CURRENT_TIMESTAMP").bind(username,salt,hash).run();
+        return json({ok:true});
+      }
+      const row=await db.prepare("SELECT salt,password_hash FROM reader_users WHERE id=?").bind(user.id).first();
       if(!row||await passwordHash(oldPassword,row.salt)!==row.password_hash) return json({ok:false,error:"Mật khẩu hiện tại không đúng."},400);
       const salt=randomToken().slice(0,32),hash=await passwordHash(newPassword,salt);
-      if(user.is_admin)await db.prepare("UPDATE admin_users SET salt=?,password_hash=? WHERE id='__admin__'").bind(salt,hash).run();
-      else await db.prepare("UPDATE reader_users SET salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
+      await db.prepare("UPDATE reader_users SET salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
       return json({ok:true});
     }
     if (action === "history") {
