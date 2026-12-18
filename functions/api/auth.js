@@ -30,7 +30,7 @@ async function schema(db) {
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function sessionUser(request, db) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
   const row = await db.prepare("SELECT u.id, u.username, u.display_name FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token), Math.floor(Date.now()/1000)).first();
   return row || null;
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
       const email = String(body.email || "").trim().toLowerCase();
       const displayName = String(body.displayName || username).trim().slice(0, 40);
       const password = String(body.password || "");
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return json({ ok:false, error:"Bạn cần nhập một địa chỉ email hợp lệ." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ ok:false, error:"Bạn cần nhập một địa chỉ email hợp lệ." }, 400);
       if (!/^[a-z0-9_]{4,24}$/.test(username)) return json({ ok:false, error:"Tên tài khoản phải có 4–24 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới." }, 400);
       if (password.length < 8 || password.length > 128) return json({ ok:false, error:"Mật khẩu cần có ít nhất 8 ký tự." }, 400);
       const salt = randomToken().slice(0, 32);
@@ -72,7 +72,7 @@ export async function onRequestPost({ request, env }) {
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
     if (action === "me") return json({ok:true,user});
     if (action === "logout") {
-      const token=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+      const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
       await db.prepare("DELETE FROM reader_sessions WHERE token_hash=?").bind(await digest(token)).run();
       return json({ok:true});
     }
