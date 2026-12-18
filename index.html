@@ -399,7 +399,6 @@ document.addEventListener('click',async e=>{
  if(e.target.dataset.rate){try{await readerApi('rate',{storyId:currentId,rating:Number(e.target.dataset.rate)});loadStoryCommunity(currentId)}catch(err){alert(err.message)}return}
 
  const accountPage=e.target.closest('[data-open-account-page]');if(accountPage){const target=accountPage.dataset.openAccountPage;$('reader-account-panel').classList.add('hidden');page(target);return}
- const accountPage=e.target.closest('[data-open-account-page]');if(accountPage){$('reader-account-panel').classList.add('hidden');page(accountPage.dataset.openAccountPage);return}
  const accountStory=e.target.closest('[data-account-story]');if(accountStory){$('reader-account-panel').classList.add('hidden');openStory(accountStory.dataset.accountStory);return}
  const noticeStory=e.target.closest('[data-notice-story]');if(noticeStory){const sid=noticeStory.dataset.noticeStory,idx=noticeStory.dataset.noticeChapter;if(idx!==undefined){currentId=sid;readChapter(Number(idx))}else openStory(sid);return}
  const nav=e.target.closest('[data-page]');if(nav){page(nav.dataset.page);return}
