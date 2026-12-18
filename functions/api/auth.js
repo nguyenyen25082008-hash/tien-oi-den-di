@@ -46,15 +46,18 @@ async function schema(db) {
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function notify(db,{recipient="__admin__",actor,kind,storyId,chapterIndex=null,targetId=null,message}) {
-  if(!recipient||recipient===actor)return;
-  await db.prepare("INSERT INTO site_notifications(id,recipient_id,actor_id,kind,story_id,chapter_index,target_id,message) VALUES(?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),recipient,actor,kind,storyId,chapterIndex,targetId,String(message||kind).slice(0,240)).run();
+  const recipients=recipient==="__admin__"?(await db.prepare("SELECT id FROM admin_users").all()).results.map(x=>x.id):[recipient];
+  for(const id of recipients){
+    if(!id||id===actor)continue;
+    await db.prepare("INSERT INTO site_notifications(id,recipient_id,actor_id,kind,story_id,chapter_index,target_id,message) VALUES(?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),id,actor,kind,storyId,chapterIndex,targetId,String(message||kind).slice(0,240)).run();
+  }
 }
 async function sessionUser(request, db) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
   if (!token) return null;
   const tokenHash=await digest(token),now=Math.floor(Date.now()/1000);
-  const admin=await db.prepare("SELECT COALESCE(s.username,u.username,'admin') AS username,u.display_name,u.email,u.profile_image FROM admin_sessions s LEFT JOIN admin_users u ON u.id='__admin__' WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
-  if(admin)return {id:"__admin__",...admin,is_admin:true};
+  const admin=await db.prepare("SELECT u.id,COALESCE(s.username,u.username,'admin') AS username,u.display_name,u.email,u.profile_image FROM admin_sessions s LEFT JOIN admin_users u ON ((s.username IS NOT NULL AND lower(u.username)=lower(s.username)) OR (s.username IS NULL AND u.id='__admin__')) WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
+  if(admin)return {...admin,is_admin:true};
   const row = await db.prepare("SELECT u.id, u.username, u.display_name, u.email, u.profile_image FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
   return row || null;
 }
@@ -81,15 +84,15 @@ export async function onRequestPost({ request, env }) {
       ].filter(x=>x.username&&x.token);
       const matched=accounts.find(x=>String(x.username).toLowerCase()===login.toLowerCase()&&x.token===password);
       if(!matched)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
-      let profile=await db.prepare("SELECT username,email,display_name,profile_image FROM admin_users WHERE id='__admin__'").first();
+      let profile=await db.prepare("SELECT id,username,email,display_name,profile_image FROM admin_users WHERE username=? COLLATE NOCASE").bind(String(matched.username)).first();
       if(!profile){
-        const salt=randomToken().slice(0,32),placeholder=randomToken();
-        await db.prepare("INSERT INTO admin_users(id,username,email,display_name,salt,password_hash) VALUES('__admin__',?,NULL,?,?,?)").bind(String(matched.username).slice(0,100),String(matched.username).slice(0,40),salt,await passwordHash(placeholder,salt)).run();
-        profile={username:matched.username,email:null,display_name:matched.username,profile_image:null};
+        const id=crypto.randomUUID(),salt=randomToken().slice(0,32),placeholder=randomToken();
+        await db.prepare("INSERT INTO admin_users(id,username,email,display_name,salt,password_hash) VALUES(?,?,NULL,?,?,?)").bind(id,String(matched.username).slice(0,100),String(matched.username).slice(0,40),salt,await passwordHash(placeholder,salt)).run();
+        profile={id,username:matched.username,email:null,display_name:matched.username,profile_image:null};
       }
       const token=randomToken();
       await db.prepare("INSERT INTO admin_sessions(token_hash,expires_at,username) VALUES(?,?,?)").bind(await digest(token),Math.floor(Date.now()/1000)+2592000,String(matched.username).slice(0,100)).run();
-      return json({ok:true,token,user:{id:"__admin__",username:String(matched.username),email:profile.email||null,displayName:profile.display_name||String(matched.username),profileImage:profile.profile_image||null,isAdmin:true}});
+      return json({ok:true,token,user:{id:profile.id,username:String(matched.username),email:profile.email||null,displayName:profile.display_name||String(matched.username),profileImage:profile.profile_image||null,isAdmin:true}});
     }
     if (action === "register") {
       const username = String(body.username || "").trim().toLowerCase();
@@ -127,7 +130,7 @@ export async function onRequestPost({ request, env }) {
       const profileImage=String(body.profileImage||"");
       if(!displayName) return json({ok:false,error:"Tên hiển thị không được để trống."},400);
       if(profileImage.length>700000) return json({ok:false,error:"Ảnh đại diện quá lớn. Hãy chọn ảnh nhỏ hơn."},400);
-      if(user.is_admin)await db.prepare("UPDATE admin_users SET display_name=?,profile_image=? WHERE id='__admin__'").bind(displayName,profileImage||null).run();
+      if(user.is_admin)await db.prepare("UPDATE admin_users SET display_name=?,profile_image=? WHERE id=?").bind(displayName,profileImage||null,user.id).run();
       else await db.prepare("UPDATE reader_users SET display_name=?,profile_image=? WHERE id=?").bind(displayName,profileImage||null,user.id).run();
       return json({ok:true,user:{id:user.id,username:user.username,displayName,email:user.email,profileImage:profileImage||null}});
     }
@@ -162,8 +165,8 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
     }
     if (action === "notifications") {
-      const events=await db.prepare("SELECT n.id,n.kind,n.story_id AS storyId,n.chapter_index AS chapterIndex,n.target_id AS targetId,n.message,n.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN n.actor_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName FROM site_notifications n LEFT JOIN reader_users u ON u.id=n.actor_id LEFT JOIN admin_users au ON n.actor_id='__admin__' WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT 200").bind(user.id).all();
-      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON c.user_id='__admin__' WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
+      const events=await db.prepare("SELECT n.id,n.kind,n.story_id AS storyId,n.chapter_index AS chapterIndex,n.target_id AS targetId,n.message,n.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN n.actor_id LIKE 'admin%' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName FROM site_notifications n LEFT JOIN reader_users u ON u.id=n.actor_id LEFT JOIN admin_users au ON au.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT 200").bind(user.id).all();
+      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON au.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
       return json({ok:true,replies:rows.results||[],events:events.results||[]});
     }
     if (action === "favorite") {
@@ -191,7 +194,7 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "comments") {
       const storyId=String(body.storyId||"").slice(0,100),targetType=body.targetType==="chapter"?"chapter":"story",chapterIndex=targetType==="chapter"?Math.max(0,Math.floor(Number(body.chapterIndex)||0)):null;
-      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.chapter_index,c.target_type,c.created_at,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON c.user_id='__admin__' WHERE c.story_id=? AND c.target_type=? AND (c.chapter_index IS ? OR c.chapter_index=?) ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId,targetType,chapterIndex,chapterIndex).all();
+      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.chapter_index,c.target_type,c.created_at,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON au.id=c.user_id WHERE c.story_id=? AND c.target_type=? AND (c.chapter_index IS ? OR c.chapter_index=?) ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId,targetType,chapterIndex,chapterIndex).all();
       return json({ok:true,comments:rows.results||[]});
     }
     if (action === "comment") {
