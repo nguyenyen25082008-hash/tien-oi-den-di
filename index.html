@@ -26,7 +26,14 @@ nav{display:flex;gap:5px;flex-wrap:wrap}
 .avatar-preview-wrap img{width:100%;height:100%;object-fit:cover}
 .avatar-change{font-size:11px;color:#ad8196;cursor:pointer;display:inline-block}
 .avatar-adjust{display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;color:#a58b99;margin:8px auto;max-width:300px}
-.avatar-adjust input{width:100px;padding:0}
+.avatar-adjust input{width:130px;padding:0}
+.avatar-crop-tools{margin:12px auto;padding:14px;border:1px solid #f0dce5;border-radius:14px;background:#fffafd;max-width:340px}
+.avatar-crop-help{font-size:11px;color:#9d8290;text-align:center;margin-bottom:10px}
+.avatar-crop-stage{width:220px;height:220px;border-radius:50%;overflow:hidden;margin:0 auto 12px;position:relative;touch-action:none;cursor:grab;background:#fceaf2;border:3px solid #efcddd}
+.avatar-crop-stage:active{cursor:grabbing}
+.avatar-crop-stage img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;user-select:none;pointer-events:none;transform-origin:center center}
+#profile-avatar-apply{margin:8px auto 0;display:block}
+.avatar-crop-tools .avatar-adjust{margin:10px auto}
 .profile-display-heading{font-weight:750;font-size:18px;margin-top:12px}
 .account-section{border-top:1px solid var(--line)}
 .account-section-toggle{width:100%;border:0;background:#fff;padding:15px 4px;display:flex;justify-content:space-between;text-align:left;color:var(--ink);font-weight:700}
@@ -158,7 +165,7 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
   </div>
   <label class="avatar-change" for="profile-avatar-file">Thay ảnh đại diện</label>
   <input id="profile-avatar-file" type="file" accept="image/*" class="hidden">
-  <div class="avatar-adjust"><span>Căn chỉnh ảnh</span><input id="profile-avatar-zoom" type="range" min="100" max="220" value="100"><button id="profile-avatar-reset" class="btn-light" type="button">Đặt lại</button></div>
+  <div id="avatar-crop-tools" class="avatar-crop-tools hidden"><div class="avatar-crop-help">Kéo ảnh để căn chỉnh · Dùng thanh trượt để phóng to hoặc thu nhỏ</div><div id="avatar-crop-stage" class="avatar-crop-stage"><img id="avatar-crop-image" alt="Căn chỉnh ảnh đại diện" draggable="false"></div><div class="avatar-adjust"><span>Thu nhỏ</span><input id="profile-avatar-zoom" type="range" min="100" max="300" value="100"><span>Phóng to</span></div><button id="profile-avatar-reset" class="btn-light" type="button">Căn giữa lại</button><button id="profile-avatar-apply" class="btn" type="button">Dùng ảnh này</button></div>
   <div id="profile-display-heading" class="profile-display-heading">Tên hiển thị</div>
  </div>
  <div class="account-section">
@@ -398,9 +405,16 @@ $('account-avatar').onclick=()=>{openReaderAccountPanel();};
 document.addEventListener('click',e=>{if(!$('account-area').contains(e.target)){$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false')}});
 $('reader-panel-close').onclick=()=>$('reader-account-panel').classList.add('hidden');
 document.querySelectorAll('[data-account-section]').forEach(b=>b.onclick=()=>$(b.dataset.accountSection).classList.toggle('hidden'));
-$('profile-avatar-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>1500000){alert('Ảnh đại diện tối đa 1,5 MB.');e.target.value='';return}const data=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(f)});const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const side=256;c.width=side;c.height=side;const ctx=c.getContext('2d');const scale=Math.max(side/im.width,side/im.height)*Number($('profile-avatar-zoom').value)/100;const w=im.width*scale,h=im.height*scale;ctx.drawImage(im,(side-w)/2,(side-h)/2,w,h);profileImageDraft=c.toDataURL('image/jpeg',.82);$('profile-avatar-preview').src=profileImageDraft};im.src=data};
-$('profile-avatar-zoom').oninput=()=>{if($('profile-avatar-file').files[0])$('profile-avatar-file').dispatchEvent(new Event('change'))};
-$('profile-avatar-reset').onclick=()=>{$('profile-avatar-zoom').value=100;if(readerUser?.profileImage){profileImageDraft=readerUser.profileImage;$('profile-avatar-preview').src=profileImageDraft}else{$('profile-avatar-file').value='';profileImageDraft=''}};
+let cropImage=null,cropX=0,cropY=0,cropZoom=1,cropDragging=false,cropPointer=null;
+function updateCropTransform(){const im=$('avatar-crop-image');im.style.transform='translate('+cropX+'px,'+cropY+'px) scale('+cropZoom+')'}
+function makeAvatarCrop(){if(!cropImage)return;const side=256,view=220,c=document.createElement('canvas');c.width=side;c.height=side;const ctx=c.getContext('2d');const scale=Math.max(side/cropImage.width,side/cropImage.height)*cropZoom;const w=cropImage.width*scale,h=cropImage.height*scale;ctx.drawImage(cropImage,(side-w)/2+cropX*side/view,(side-h)/2+cropY*side/view,w,h);profileImageDraft=c.toDataURL('image/jpeg',.86);$('profile-avatar-preview').src=profileImageDraft}
+$('profile-avatar-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>5000000){alert('Ảnh đại diện tối đa 5 MB.');e.target.value='';return}const data=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(f)});cropImage=new Image();cropImage.onload=()=>{cropX=0;cropY=0;cropZoom=1;$('avatar-crop-image').src=data;$('profile-avatar-zoom').value=100;$('avatar-crop-tools').classList.remove('hidden');updateCropTransform()};cropImage.onerror=()=>alert('Không đọc được ảnh này.');cropImage.src=data};
+$('profile-avatar-zoom').oninput=()=>{cropZoom=Number($('profile-avatar-zoom').value)/100;updateCropTransform()};
+$('avatar-crop-stage').onpointerdown=e=>{if(!cropImage)return;cropDragging=true;cropPointer={x:e.clientX-cropX,y:e.clientY-cropY};e.currentTarget.setPointerCapture(e.pointerId)};
+$('avatar-crop-stage').onpointermove=e=>{if(!cropDragging||!cropPointer)return;cropX=e.clientX-cropPointer.x;cropY=e.clientY-cropPointer.y;updateCropTransform()};
+$('avatar-crop-stage').onpointerup=$('avatar-crop-stage').onpointercancel=()=>{cropDragging=false;cropPointer=null};
+$('profile-avatar-reset').onclick=()=>{cropX=0;cropY=0;cropZoom=1;$('profile-avatar-zoom').value=100;updateCropTransform()};
+$('profile-avatar-apply').onclick=()=>{if(!cropImage)return;makeAvatarCrop();$('avatar-crop-tools').classList.add('hidden');cropImage=null;alert('Đã căn chỉnh ảnh. Nhấn “Lưu thay đổi” để cập nhật ảnh đại diện.')};
 $('profile-save').onclick=async()=>{try{const d=await readerApi('profile',{displayName:$('profile-display-name').value,profileImage:profileImageDraft});readerUser=d.user;refreshAccountButton();$('profile-display-heading').textContent=d.user.displayName;alert('Đã lưu thông tin tài khoản.')}catch(e){alert(e.message)}};
 $('change-password-open').onclick=()=>$('change-password-form').classList.toggle('hidden');
 $('change-password-save').onclick=async()=>{const n=$('new-password').value;if(n!==$('confirm-new-password').value){alert('Mật khẩu nhập lại chưa khớp.');return}try{await readerApi('changePassword',{oldPassword:$('old-password').value,newPassword:n});['old-password','new-password','confirm-new-password'].forEach(id=>$(id).value='');$('change-password-form').classList.add('hidden');alert('Đã đổi mật khẩu.')}catch(e){alert(e.message)}};
