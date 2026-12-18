@@ -53,6 +53,10 @@ export async function onRequestPost({ request, env }) {
     await schema(db);
     const body = await request.json();
     const action = String(body.action || "");
+    if (action === "adminStatus") {
+      const row=await db.prepare("SELECT id FROM admin_users LIMIT 1").first();
+      return json({ok:true,configured:!!row});
+    }
     if (action === "adminRegister") {
       if (!env.ADMIN_TOKEN || (request.headers.get("Authorization") || "") !== "Bearer " + env.ADMIN_TOKEN) return json({ok:false,error:"Cần xác minh quyền quản trị hiện tại để tạo tài khoản admin đầu tiên."},401);
       const exists=await db.prepare("SELECT id FROM admin_users LIMIT 1").first();
