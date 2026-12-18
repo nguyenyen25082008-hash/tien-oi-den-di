@@ -46,7 +46,7 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
   <button class="active" data-page="home">Trang chủ</button>
   <button data-page="library">Tủ truyện</button>
   <button data-page="manage" class="admin-only hidden">Góc sáng tác</button>
-  <button id="admin-login" class="btn-light">Đăng nhập quản trị</button>
+  <button id="admin-login" class="btn-light hidden">Đăng nhập quản trị</button>
   <button id="admin-logout" class="btn-light admin-only hidden">Đăng xuất</button>
  </nav>
 </header>
@@ -119,6 +119,7 @@ const $=id=>document.getElementById(id),KEY='tien_oi_den_di_v2';
 let stories=[],currentId=null,chapterIndex=0;const unlockedStories=new Set(),unlockedChapters=new Set();
 try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(stories))stories=[]}catch(e){stories=[]}
 let cloudReady=false,cloudToken=sessionStorage.getItem('tien_oi_den_di_admin_token')||'',adminAuthenticated=false;
+const adminEntryRequested=new URLSearchParams(location.search).get('admin')==='1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function verifyAdminToken(token){
  const response=await fetch('/api/stories',{method:'POST',headers:{'Authorization':'Bearer '+token}});
@@ -128,7 +129,7 @@ async function verifyAdminToken(token){
 function setAdminMode(enabled){
  adminAuthenticated=enabled;
  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!enabled));
- $('admin-login').classList.toggle('hidden',enabled);
+ $('admin-login').classList.toggle('hidden',enabled||!adminEntryRequested);
  if(!enabled&&$('page-manage')&&!$('page-manage').classList.contains('hidden'))page('home');
  render();
 }
