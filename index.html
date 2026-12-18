@@ -240,7 +240,7 @@ function showChapterModal(index=null){
  const parts=c.passwordParts||(c.passwordHash?[{type:c.passwordMode==='image'?'image':'text',hash:c.passwordHash,image:c.passwordImage}]:[]);const types=parts.map(p=>p.type);$('chapter-lock-enabled').checked=parts.length>0;$('chapter-lock-options').classList.toggle('hidden',!parts.length);$('chapter-part-text').checked=types.includes('text');$('chapter-part-image').checked=types.includes('image');$('chapter-part-link').checked=types.includes('link');$('chapter-lock-password').value='';$('chapter-image-answer').value='';$('chapter-link-password').value='';$('chapter-password-image').value='';const img=parts.find(p=>p.type==='image');$('chapter-password-image-preview').textContent=img?.image?'Đã có ảnh gợi ý. Tải ảnh mới lên nếu muốn thay.':'Tải lên ảnh gợi ý hoặc ảnh chứa thông tin cần giải mã.';$('chapter-remove-password').checked=false;$('chapter-remove-password').disabled=!parts.length;
  updateChapterPasswordMode();$('save-chapter').dataset.index=index===null?'':String(index);
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  if(e.target.id==='story-favorite'){const d=await readerFeature('favorite',currentId);if(d)loadStoryCommunity(currentId);return}
  if(e.target.id==='story-vote'){const d=await readerFeature('vote',currentId);if(d){e.target.textContent=d.voted?'★ Đã bình chọn':'☆ Bình chọn';alert('Tổng lượt bình chọn: '+d.count)}return}
  if(e.target.id==='comment-send'){const body=$('comment-input').value.trim();if(!body)return alert('Hãy nhập nội dung bình luận.');try{await readerApi('comment',{storyId:currentId,comment:body});$('comment-input').value='';loadStoryCommunity(currentId)}catch(err){alert(err.message)}return}
