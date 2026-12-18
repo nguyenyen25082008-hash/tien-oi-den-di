@@ -81,7 +81,8 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
       return json({ok:true});
     }
-    const user = await sessionUser(request, db);
+    const adminMode = !!env.ADMIN_TOKEN && (request.headers.get("Authorization") || "") === "Bearer " + env.ADMIN_TOKEN;
+    const user = adminMode ? {id:"__admin__",username:"admin",display_name:"Quản trị viên",email:null,profile_image:null} : await sessionUser(request, db);
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
     if (action === "me") return json({ok:true,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image}});
     if (action === "profile") {
@@ -119,7 +120,7 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
     }
     if (action === "notifications") {
-      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,u.display_name AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to JOIN reader_users u ON u.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
+      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,COALESCE(u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
       return json({ok:true,replies:rows.results||[]});
     }
     if (action === "favorite") {
@@ -147,7 +148,7 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "comments") {
       const storyId=String(body.storyId||"").slice(0,100);
-      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.created_at,u.display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId).all();
+      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.created_at,COALESCE(u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c LEFT JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId).all();
       return json({ok:true,comments:rows.results||[]});
     }
     if (action === "comment") {
