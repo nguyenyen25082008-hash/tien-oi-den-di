@@ -123,6 +123,7 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ok:false,error:"Thao tác không hợp lệ."},400);
   } catch (error) {
-    return json({ok:false,error:"Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại."},500);
+    console.error("Reader auth API error:", error);
+    return json({ok:false,error:"Lỗi máy chủ: "+String(error?.message || error)},500);
   }
 }
