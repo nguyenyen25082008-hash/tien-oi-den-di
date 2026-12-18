@@ -32,6 +32,8 @@ async function schema(db) {
   try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN reply_to TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN email TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN profile_image TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reader_favorites ADD COLUMN followed_at INTEGER NOT NULL DEFAULT 0").run(); } catch (e) {}
+  await db.prepare("UPDATE reader_favorites SET followed_at=CAST(strftime('%s',created_at) AS INTEGER)*1000 WHERE followed_at=0").run();
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function sessionUser(request, db) {
@@ -113,7 +115,7 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true});
     }
     if (action === "favorites") {
-      const rows=await db.prepare("SELECT story_id AS storyId, CAST(strftime('%s',created_at) AS INTEGER)*1000 AS followedAt FROM reader_favorites WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
+      const rows=await db.prepare("SELECT story_id AS storyId, followed_at AS followedAt FROM reader_favorites WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
       return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
     }
     if (action === "notifications") {
@@ -125,7 +127,7 @@ export async function onRequestPost({ request, env }) {
       if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
       const found=await db.prepare("SELECT 1 AS yes FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
       if(found) await db.prepare("DELETE FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).run();
-      else await db.prepare("INSERT INTO reader_favorites (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();
+      else await db.prepare("INSERT INTO reader_favorites (user_id,story_id,followed_at) VALUES (?,?,?)").bind(user.id,storyId,Date.now()).run();
       return json({ok:true,saved:!found});
     }
     if (action === "voteStatus") {
