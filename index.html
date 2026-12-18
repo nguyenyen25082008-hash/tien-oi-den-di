@@ -441,6 +441,12 @@ $('owner-login').onclick=async()=>{const token=$('owner-password').value;if(!tok
 $('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token');$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false');refreshAccountButton();if(currentId)openStory(currentId)};
 $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
+// Bắt sự kiện ở pha capture để tránh handler cũ ghi đè thao tác.
+$('reader-tab').addEventListener('click',e=>{e.stopImmediatePropagation();openAccount('reader')},true);
+$('owner-tab').addEventListener('click',e=>{e.stopImmediatePropagation();openAccount('owner')},true);
+$('account-close').addEventListener('click',e=>{e.stopImmediatePropagation();$('account-modal').classList.add('hidden')},true);
+$('reader-login').addEventListener('click',e=>{e.stopImmediatePropagation();const username=$('reader-username').value.trim(),password=$('reader-password').value;if(!username||!password){alert('Hãy nhập tên tài khoản/email và mật khẩu.');return}$('reader-email-wrap').classList.add('hidden');$('reader-display-wrap').classList.add('hidden');$('reader-email').required=false;$('reader-password').autocomplete='current-password';readerAuth('login')},true);
+$('owner-login').addEventListener('click',e=>{e.stopImmediatePropagation();const token=$('owner-password').value;if(!token){alert('Hãy nhập mật khẩu quản trị.');return}verifyAdminToken(token).then(ok=>{if(ok){cloudToken=token;sessionStorage.setItem('tien_oi_den_di_admin_token',token);setAdminMode(true);$('account-modal').classList.add('hidden');alert('Đăng nhập quản trị thành công!')}else alert('Mật khẩu quản trị không đúng.')}).catch(()=>alert('Chưa xác minh được mật khẩu quản trị.'))},true);
 render();
 restoreReaderSession();
 refreshAccountButton();
