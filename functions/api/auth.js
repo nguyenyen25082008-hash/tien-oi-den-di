@@ -33,6 +33,8 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_history (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, read_at INTEGER NOT NULL, PRIMARY KEY(user_id, story_id, chapter_index))")
   ]);
   try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN reply_to TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN chapter_index INTEGER").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN target_type TEXT NOT NULL DEFAULT 'story'").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN email TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN profile_image TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_favorites ADD COLUMN followed_at INTEGER NOT NULL DEFAULT 0").run(); } catch (e) {}
@@ -187,20 +189,20 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true,voted:!found,count:count.total});
     }
     if (action === "comments") {
-      const storyId=String(body.storyId||"").slice(0,100);
-      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.created_at,COALESCE(u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c LEFT JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId).all();
+      const storyId=String(body.storyId||"").slice(0,100),targetType=body.targetType==="chapter"?"chapter":"story",chapterIndex=targetType==="chapter"?Math.max(0,Math.floor(Number(body.chapterIndex)||0)):null;
+      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.chapter_index,c.target_type,c.created_at,COALESCE(u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c LEFT JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? AND c.target_type=? AND (c.chapter_index IS ? OR c.chapter_index=?) ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId,targetType,chapterIndex,chapterIndex).all();
       return json({ok:true,comments:rows.results||[]});
     }
     if (action === "comment") {
       const storyId=String(body.storyId||"").slice(0,100);
       const comment=String(body.comment||"").trim();
-      const replyTo=String(body.replyTo||"").slice(0,100)||null;
+      const replyTo=String(body.replyTo||"").slice(0,100)||null,targetType=body.targetType==="chapter"?"chapter":"story",chapterIndex=targetType==="chapter"?Math.max(0,Math.floor(Number(body.chapterIndex)||0)):null;
       if(!storyId || !comment || comment.length>2000) return json({ok:false,error:"Bình luận cần từ 1 đến 2.000 ký tự."},400);
       if(replyTo){const parent=await db.prepare("SELECT id FROM reader_comments WHERE id=? AND story_id=?").bind(replyTo,storyId).first();if(!parent)return json({ok:false,error:"Bình luận được trả lời không còn tồn tại."},404);}
       const id=crypto.randomUUID();
-      await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body,reply_to) VALUES (?,?,?,?,?)").bind(id,user.id,storyId,comment,replyTo).run();
+      await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body,reply_to,chapter_index,target_type) VALUES (?,?,?,?,?,?,?)").bind(id,user.id,storyId,comment,replyTo,chapterIndex,targetType).run();
       if(replyTo){const parent=await db.prepare("SELECT user_id FROM reader_comments WHERE id=?").bind(replyTo).first();await notify(db,{recipient:parent?.user_id,actor:user.id,kind:"reply",storyId,targetId:replyTo,message:"Có người trả lời bình luận của bạn"});}
-      else await notify(db,{actor:user.id,kind:"comment",storyId,message:"Có bình luận mới trong truyện của bạn"});
+      else await notify(db,{actor:user.id,kind:"comment",storyId,chapterIndex,message:targetType==="chapter"?"Có bình luận mới ở chương truyện":"Có bình luận mới trong truyện"});
       return json({ok:true,id});
     }
     if (action === "commentLike") {
