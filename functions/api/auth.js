@@ -1,0 +1,118 @@
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+const enc = new TextEncoder();
+const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+async function digest(value) {
+  return hex(await crypto.subtle.digest("SHA-256", enc.encode(value)));
+}
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 210000, hash: "SHA-256" }, key, 256);
+  return hex(bits);
+}
+async function schema(db) {
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+  ]);
+}
+async function sessionUser(request, db) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  if (!token) return null;
+  const row = await db.prepare("SELECT u.id, u.username, u.display_name FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token), Math.floor(Date.now()/1000)).first();
+  return row || null;
+}
+export async function onRequestPost({ request, env }) {
+  try {
+    const db = env.DB;
+    await schema(db);
+    const body = await request.json();
+    const action = String(body.action || "");
+    if (action === "register") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const displayName = String(body.displayName || username).trim().slice(0, 40);
+      const password = String(body.password || "");
+      if (!/^[a-z0-9_]{4,24}$/.test(username)) return json({ ok:false, error:"Tên tài khoản phải có 4–24 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới." }, 400);
+      if (password.length < 8 || password.length > 128) return json({ ok:false, error:"Mật khẩu cần có ít nhất 8 ký tự." }, 400);
+      const salt = randomToken().slice(0, 32);
+      const hash = await passwordHash(password, salt);
+      const id = crypto.randomUUID();
+      try {
+        await db.prepare("INSERT INTO reader_users (id,username,display_name,salt,password_hash) VALUES (?,?,?,?,?)").bind(id, username, displayName || username, salt, hash).run();
+      } catch (e) { return json({ ok:false, error:"Tên tài khoản đã được sử dụng." }, 409); }
+      const token = randomToken();
+      await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), id, Math.floor(Date.now()/1000)+2592000).run();
+      return json({ ok:true, token, user:{id,username,displayName:displayName || username} });
+    }
+    if (action === "login") {
+      const username = String(body.username || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const user = await db.prepare("SELECT id,username,display_name,salt,password_hash FROM reader_users WHERE username=?").bind(username).first();
+      if (!user || await passwordHash(password, user.salt) !== user.password_hash) return json({ok:false,error:"Tên tài khoản hoặc mật khẩu không đúng."}, 401);
+      const token = randomToken();
+      await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), user.id, Math.floor(Date.now()/1000)+2592000).run();
+      return json({ok:true,token,user:{id:user.id,username:user.username,displayName:user.display_name}});
+    }
+    const user = await sessionUser(request, db);
+    if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
+    if (action === "me") return json({ok:true,user});
+    if (action === "logout") {
+      const token=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+      await db.prepare("DELETE FROM reader_sessions WHERE token_hash=?").bind(await digest(token)).run();
+      return json({ok:true});
+    }
+    if (action === "favorites") {
+      const rows=await db.prepare("SELECT story_id FROM reader_favorites WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
+      return json({ok:true,storyIds:(rows.results||[]).map(r=>r.story_id)});
+    }
+    if (action === "favorite") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
+      const found=await db.prepare("SELECT 1 AS yes FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
+      if(found) await db.prepare("DELETE FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).run();
+      else await db.prepare("INSERT INTO reader_favorites (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();
+      return json({ok:true,saved:!found});
+    }
+    if (action === "vote") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
+      const found=await db.prepare("SELECT 1 AS yes FROM reader_votes WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
+      if(found) await db.prepare("DELETE FROM reader_votes WHERE user_id=? AND story_id=?").bind(user.id,storyId).run();
+      else await db.prepare("INSERT INTO reader_votes (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_votes WHERE story_id=?").bind(storyId).first();
+      return json({ok:true,voted:!found,count:count.total});
+    }
+    if (action === "comments") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      const rows=await db.prepare("SELECT c.id,c.body,c.created_at,u.display_name FROM reader_comments c JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at DESC LIMIT 100").bind(storyId).all();
+      return json({ok:true,comments:rows.results||[]});
+    }
+    if (action === "comment") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      const comment=String(body.comment||"").trim();
+      if(!storyId || !comment || comment.length>2000) return json({ok:false,error:"Bình luận cần từ 1 đến 2.000 ký tự."},400);
+      const id=crypto.randomUUID();
+      await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body) VALUES (?,?,?,?)").bind(id,user.id,storyId,comment).run();
+      return json({ok:true,id});
+    }
+    if (action === "deleteComment") {
+      const id=String(body.commentId||"");
+      await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
+      return json({ok:true});
+    }
+    return json({ok:false,error:"Thao tác không hợp lệ."},400);
+  } catch (error) {
+    return json({ok:false,error:"Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại."},500);
+  }
+}
