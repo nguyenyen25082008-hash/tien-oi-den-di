@@ -23,7 +23,6 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, profile_image TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, username TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
-    db.prepare("ALTER TABLE admin_sessions ADD COLUMN username TEXT").run().catch(() => {}),
     db.prepare("CREATE TABLE IF NOT EXISTS site_notifications (id TEXT PRIMARY KEY, recipient_id TEXT NOT NULL, actor_id TEXT NOT NULL, kind TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER, target_id TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS chapter_likes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
     db.prepare("CREATE TABLE IF NOT EXISTS chapter_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
@@ -36,6 +35,7 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_ratings (user_id TEXT NOT NULL, story_id TEXT NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_history (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, read_at INTEGER NOT NULL, PRIMARY KEY(user_id, story_id, chapter_index))")
   ]);
+  try { await db.prepare("ALTER TABLE admin_sessions ADD COLUMN username TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN reply_to TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN chapter_index INTEGER").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN target_type TEXT NOT NULL DEFAULT 'story'").run(); } catch (e) {}
