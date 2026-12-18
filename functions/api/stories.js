@@ -19,12 +19,18 @@ export async function onRequestGet({ env }) {
   }
 }
 
+async function isAdminAuthorization(request,env) {
+  const authorization=request.headers.get('Authorization')||'';
+  const token=authorization.replace(/^Bearer\\s+/i,'').trim();
+  if(!token)return false;
+  if(env.ADMIN_TOKEN&&token===env.ADMIN_TOKEN)return true;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+  const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  const row=await env.DB.prepare("SELECT 1 AS ok FROM admin_sessions WHERE token_hash=? AND expires_at>?").bind(hash,Math.floor(Date.now()/1000)).first();
+  return !!row;
+}
 export async function onRequestPut({ request, env }) {
-  const expected = env.ADMIN_TOKEN;
-  const authorization = request.headers.get('Authorization') || '';
-  if (!expected || authorization !== `Bearer ${expected}`) {
-    return json({ ok: false, error: 'Unauthorized' }, 401);
-  }
+  if (!(await isAdminAuthorization(request,env))) return json({ ok: false, error: 'Unauthorized' }, 401);
 
   try {
     const body = await request.json();
@@ -45,10 +51,6 @@ export async function onRequestPut({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const expected = env.ADMIN_TOKEN;
-  const authorization = request.headers.get('Authorization') || '';
-  if (!expected || authorization !== `Bearer ${expected}`) {
-    return json({ ok: false, error: 'Unauthorized' }, 401);
-  }
+  if (!(await isAdminAuthorization(request,env))) return json({ ok: false, error: 'Unauthorized' }, 401);
   return json({ ok: true });
 }
