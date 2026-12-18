@@ -15,7 +15,7 @@ nav{display:flex;gap:5px;flex-wrap:wrap}
 .account-area{position:relative;display:inline-flex;align-items:center}
 .account-avatar{width:40px;height:40px;border-radius:50%;border:1px solid #f0cbdc;background:#fceaf2;color:#b94d7e;display:grid;place-items:center;padding:8px;transition:.18s}
 .account-avatar:hover{background:#f8dce9;transform:translateY(-1px)}
-.account-avatar svg{width:22px;height:22px;fill:currentColor}
+.account-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .account-menu{position:absolute;right:0;top:calc(100% + 9px);width:190px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #68445420;z-index:12}
 .account-menu-name{padding:8px 9px 10px;font-size:13px;font-weight:700;color:var(--ink);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
 .account-menu-logout{width:100%;text-align:left;padding:9px;border:0;border-radius:8px;background:#fff;color:#ad4775;font-size:13px;margin-top:5px}
@@ -82,7 +82,7 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
   <button id="account-open" class="btn-light" type="button" onclick="document.getElementById('account-modal').classList.remove('hidden');document.getElementById('reader-auth').classList.remove('hidden');document.getElementById('owner-auth').classList.add('hidden')">Đăng nhập</button>
   <div id="account-area" class="account-area hidden">
    <button id="account-avatar" class="account-avatar" type="button" aria-label="Tài khoản" aria-expanded="false" title="Tài khoản">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.2 4.2 0 1 0 0-8.4A4.2 4.2 0 0 0 12 12Zm0 2c-4.1 0-7.4 2.1-7.4 4.7V21h14.8v-2.3c0-2.6-3.3-4.7-7.4-4.7Z"/></svg>
+    <img id="nav-account-avatar-img" alt="Ảnh đại diện" src="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Ccircle cx="50" cy="50" r="50" fill="%23fceaf2"/%3E%3Ccircle cx="50" cy="37" r="17" fill="%23c34e83"/%3E%3Cpath d="M17 91c2-20 15-31 33-31s31 11 33 31" fill="%23c34e83"/%3E%3C/svg%3E">
    </button>
    <div id="account-menu" class="account-menu hidden">
     <div id="account-menu-name" class="account-menu-name">Tài khoản</div>
@@ -238,7 +238,7 @@ async function loadReaderAccountSections(){
   $('account-notification-list').innerHTML=followed.length?followed.map(st=>'<div class="account-notice-item"><b>'+esc(st.title)+'</b><div class="notice">Chương mới nhất: '+esc(st.chapters?.at(-1)?.title||'Chưa có chương')+'</div></div>').join(''):'Theo dõi truyện để nhận thông báo chương mới.';
  }catch(e){$('account-following-list').textContent=e.message}
 }
-function refreshAccountButton(){const b=$('account-open');const area=$('account-area');if(b)b.classList.toggle('hidden',!!readerUser);if(area)area.classList.toggle('hidden',!readerUser);const name=$('account-menu-name');if(name)name.textContent=readerUser?(readerUser.display_name||readerUser.displayName||readerUser.username):'Tài khoản'}
+function refreshAccountButton(){const b=$('account-open');const area=$('account-area');if(b)b.classList.toggle('hidden',!!readerUser);if(area)area.classList.toggle('hidden',!readerUser);const name=$('account-menu-name');if(name)name.textContent=readerUser?(readerUser.display_name||readerUser.displayName||readerUser.username):'Tài khoản';const avatar=readerUser?.profileImage||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Ccircle cx="50" cy="50" r="50" fill="%23fceaf2"/%3E%3Ccircle cx="50" cy="37" r="17" fill="%23c34e83"/%3E%3Cpath d="M17 91c2-20 15-31 33-31s31 11 33 31" fill="%23c34e83"/%3E%3C/svg%3E';const navImg=$('nav-account-avatar-img');if(navImg)navImg.src=avatar;const profileImg=$('profile-avatar-preview');if(profileImg)profileImg.src=avatar}
 async function restoreReaderSession(){if(!readerToken){refreshAccountButton();return}try{const d=await readerApi('me');readerUser=d.user;refreshAccountButton()}catch(e){readerToken='';localStorage.removeItem('tien_oi_den_di_reader_token');readerUser=null;refreshAccountButton()}}
 function openAccount(tab='reader'){$('account-modal').classList.remove('hidden');$('reader-auth').classList.toggle('hidden',tab!=='reader');$('owner-auth').classList.toggle('hidden',tab!=='owner');$('reader-tab').className=tab==='reader'?'btn':'btn-light';$('owner-tab').className=tab==='owner'?'btn':'btn-light'}
 async function readerAuth(action){try{const d=await readerApi(action,{username:$('reader-username').value.trim(),email:$('reader-email').value.trim(),password:$('reader-password').value,displayName:$('reader-display').value.trim()});readerToken=d.token;localStorage.setItem('tien_oi_den_di_reader_token',readerToken);readerUser=d.user;$('account-modal').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId);alert(action==='register'?'Tài khoản đã được tạo!':'Đăng nhập thành công!')}catch(e){alert(e.message)}}
