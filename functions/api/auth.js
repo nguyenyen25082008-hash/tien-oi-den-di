@@ -113,8 +113,12 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true});
     }
     if (action === "favorites") {
-      const rows=await db.prepare("SELECT story_id FROM reader_favorites WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
-      return json({ok:true,storyIds:(rows.results||[]).map(r=>r.story_id)});
+      const rows=await db.prepare("SELECT story_id AS storyId, CAST(strftime('%s',created_at) AS INTEGER)*1000 AS followedAt FROM reader_favorites WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
+      return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
+    }
+    if (action === "notifications") {
+      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,u.display_name AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to JOIN reader_users u ON u.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
+      return json({ok:true,replies:rows.results||[]});
     }
     if (action === "favorite") {
       const storyId=String(body.storyId||"").slice(0,100);
