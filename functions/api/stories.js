@@ -23,7 +23,6 @@ async function isAdminAuthorization(request,env) {
   const authorization=request.headers.get('Authorization')||'';
   const token=authorization.replace(/^Bearer\\s+/i,'').trim();
   if(!token)return false;
-  if(env.ADMIN_TOKEN&&token===env.ADMIN_TOKEN)return true;
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
   const row=await env.DB.prepare("SELECT 1 AS ok FROM admin_sessions WHERE token_hash=? AND expires_at>?").bind(hash,Math.floor(Date.now()/1000)).first();
