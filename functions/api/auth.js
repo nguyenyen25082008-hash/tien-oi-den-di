@@ -24,9 +24,12 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, reply_to TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_comment_likes (user_id TEXT NOT NULL, comment_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,comment_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_ratings (user_id TEXT NOT NULL, story_id TEXT NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_history (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, read_at INTEGER NOT NULL, PRIMARY KEY(user_id, story_id, chapter_index))")
   ]);
+  try { await db.prepare("ALTER TABLE reader_comments ADD COLUMN reply_to TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN email TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reader_users ADD COLUMN profile_image TEXT").run(); } catch (e) {}
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
@@ -132,20 +135,46 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "comments") {
       const storyId=String(body.storyId||"").slice(0,100);
-      const rows=await db.prepare("SELECT c.id,c.body,c.created_at,u.display_name FROM reader_comments c JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at DESC LIMIT 100").bind(storyId).all();
+      const rows=await db.prepare("SELECT c.id,c.user_id,c.body,c.reply_to,c.created_at,u.display_name,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id) AS likes,(SELECT COUNT(*) FROM reader_comment_likes l WHERE l.comment_id=c.id AND l.user_id=?) AS liked FROM reader_comments c JOIN reader_users u ON u.id=c.user_id WHERE c.story_id=? ORDER BY c.created_at ASC LIMIT 200").bind(user.id,storyId).all();
       return json({ok:true,comments:rows.results||[]});
     }
     if (action === "comment") {
       const storyId=String(body.storyId||"").slice(0,100);
       const comment=String(body.comment||"").trim();
+      const replyTo=String(body.replyTo||"").slice(0,100)||null;
       if(!storyId || !comment || comment.length>2000) return json({ok:false,error:"Bình luận cần từ 1 đến 2.000 ký tự."},400);
+      if(replyTo){const parent=await db.prepare("SELECT id FROM reader_comments WHERE id=? AND story_id=?").bind(replyTo,storyId).first();if(!parent)return json({ok:false,error:"Bình luận được trả lời không còn tồn tại."},404);}
       const id=crypto.randomUUID();
-      await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body) VALUES (?,?,?,?)").bind(id,user.id,storyId,comment).run();
+      await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body,reply_to) VALUES (?,?,?,?,?)").bind(id,user.id,storyId,comment,replyTo).run();
       return json({ok:true,id});
+    }
+    if (action === "commentLike") {
+      const id=String(body.commentId||"");
+      const found=await db.prepare("SELECT 1 AS yes FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).first();
+      if(found) await db.prepare("DELETE FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).run();
+      else await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_comment_likes WHERE comment_id=?").bind(id).first();
+      return json({ok:true,liked:!found,count:count.total});
+    }
+    if (action === "ratingStatus") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      const own=await db.prepare("SELECT rating FROM reader_ratings WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
+      const stats=await db.prepare("SELECT AVG(rating) AS average,COUNT(*) AS total FROM reader_ratings WHERE story_id=?").bind(storyId).first();
+      return json({ok:true,rating:own?.rating||0,average:Number(stats.average||0),count:stats.total||0});
+    }
+    if (action === "rate") {
+      const storyId=String(body.storyId||"").slice(0,100),rating=Math.floor(Number(body.rating));
+      if(!storyId||rating<1||rating>5)return json({ok:false,error:"Hãy chọn mức đánh giá từ 1 đến 5 sao."},400);
+      await db.prepare("INSERT INTO reader_ratings(user_id,story_id,rating) VALUES(?,?,?) ON CONFLICT(user_id,story_id) DO UPDATE SET rating=excluded.rating,updated_at=CURRENT_TIMESTAMP").bind(user.id,storyId,rating).run();
+      const stats=await db.prepare("SELECT AVG(rating) AS average,COUNT(*) AS total FROM reader_ratings WHERE story_id=?").bind(storyId).first();
+      return json({ok:true,rating,average:Number(stats.average||0),count:stats.total||0});
     }
     if (action === "deleteComment") {
       const id=String(body.commentId||"");
-      await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
+      const bearer=(request.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"").trim();
+      if(env.ADMIN_TOKEN && bearer===env.ADMIN_TOKEN) await db.prepare("DELETE FROM reader_comments WHERE id=?").bind(id).run();
+      else await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
+      await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
       return json({ok:true});
     }
     return json({ok:false,error:"Thao tác không hợp lệ."},400);
