@@ -352,15 +352,28 @@ document.addEventListener('click',async e=>{
  const ce=e.target.closest('[data-ch-edit]');if(ce){showChapterModal(+ce.dataset.chEdit);return}
  const cd=e.target.closest('[data-ch-delete]');if(cd){if(confirm('Xóa chương này?')){current().chapters.splice(+cd.dataset.chDelete,1);save();openStory(currentId)}return}
 });
+
+let newCoverCropped='',editCoverCropped='',coverCropContext=null,coverCropImage=null,coverCropUrl=null,coverCropX=0,coverCropY=0,coverCropZoom=1,coverCropDrag=null;
+function drawCoverCrop(){if(!coverCropImage)return;const stage=$('cover-crop-stage'),img=$('cover-crop-image'),w=stage.clientWidth,h=stage.clientHeight,base=Math.max(w/coverCropImage.naturalWidth,h/coverCropImage.naturalHeight),iw=coverCropImage.naturalWidth*base*coverCropZoom,ih=coverCropImage.naturalHeight*base*coverCropZoom;img.style.width=iw+'px';img.style.height=ih+'px';img.style.left='50%';img.style.top='50%';img.style.transform='translate(calc(-50% + '+coverCropX+'px),calc(-50% + '+coverCropY+'px))'}
+function openCoverCrop(file,context){if(!file)return;if(!file.type.startsWith('image/')){alert('Hãy chọn một tệp hình ảnh.');return}if(file.size>12000000){alert('Ảnh tải lên tối đa 12 MB.');return}if(coverCropUrl)URL.revokeObjectURL(coverCropUrl);coverCropUrl=URL.createObjectURL(file);coverCropContext=context;coverCropImage=new Image();coverCropImage.onload=()=>{$('cover-crop-modal').classList.remove('hidden');coverCropX=0;coverCropY=0;coverCropZoom=1;$('cover-crop-zoom').value=100;drawCoverCrop()};coverCropImage.onerror=()=>alert('Không đọc được ảnh này.');coverCropImage.src=coverCropUrl}
+function closeCoverCrop(){ $('cover-crop-modal').classList.add('hidden');if(coverCropUrl)URL.revokeObjectURL(coverCropUrl);coverCropUrl=null;coverCropImage=null}
+$('new-cover').addEventListener('change',e=>{newCoverCropped='';$('new-cover-preview-wrap').classList.add('hidden');if(e.target.files[0])openCoverCrop(e.target.files[0],'new')});
+$('detail-content').addEventListener('change',e=>{if(e.target.id==='edit-cover'){editCoverCropped='';$('edit-cover-preview-wrap').classList.add('hidden');if(e.target.files[0])openCoverCrop(e.target.files[0],'edit')}});
+$('cover-crop-close').onclick=()=>{if(coverCropContext==='new')$('new-cover').value='';if(coverCropContext==='edit')$('edit-cover').value='';closeCoverCrop()};
+$('cover-crop-reset').onclick=()=>{coverCropX=0;coverCropY=0;coverCropZoom=1;$('cover-crop-zoom').value=100;drawCoverCrop()};
+$('cover-crop-zoom').oninput=e=>{coverCropZoom=Number(e.target.value)/100;drawCoverCrop()};
+$('cover-crop-stage').addEventListener('pointerdown',e=>{if(!coverCropImage)return;e.currentTarget.setPointerCapture(e.pointerId);coverCropDrag={x:e.clientX,y:e.clientY,ox:coverCropX,oy:coverCropY}});
+$('cover-crop-stage').addEventListener('pointermove',e=>{if(!coverCropDrag)return;coverCropX=coverCropDrag.ox+e.clientX-coverCropDrag.x;coverCropY=coverCropDrag.oy+e.clientY-coverCropDrag.y;drawCoverCrop()});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('cover-crop-stage').addEventListener(ev,()=>coverCropDrag=null));
+$('cover-crop-apply').onclick=()=>{if(!coverCropImage)return;const W=800,H=1000,stage=$('cover-crop-stage'),base=Math.max(stage.clientWidth/coverCropImage.naturalWidth,stage.clientHeight/coverCropImage.naturalHeight),scale=base*coverCropZoom,cw=W/scale,ch=H/scale,cx=coverCropImage.naturalWidth/2-coverCropX/scale,cy=coverCropImage.naturalHeight/2-coverCropY/scale,sx=Math.max(0,Math.min(coverCropImage.naturalWidth-cw,cx-cw/2)),sy=Math.max(0,Math.min(coverCropImage.naturalHeight-ch,cy-ch/2)),canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;canvas.getContext('2d').drawImage(coverCropImage,sx,sy,cw,ch,0,0,W,H);const data=canvas.toDataURL('image/jpeg',.88);if(coverCropContext==='new'){newCoverCropped=data;$('new-cover-preview').src=data;$('new-cover-preview-wrap').classList.remove('hidden')}else{editCoverCropped=data;$('edit-cover-preview').src=data;$('edit-cover-preview-wrap').classList.remove('hidden')}closeCoverCrop()};
+
 $('create-book').onclick=async()=>{
  const title=$('new-title').value.trim();if(!title){alert('Bạn hãy nhập tên truyện nhé!');return}
  const lockEnabled=$('new-lock-enabled').checked,lockPassword=$('new-lock-password').value;if(lockEnabled&&lockPassword.length<4){alert('Mật khẩu cần có ít nhất 4 ký tự.');return}
  let passwordHash='';if(lockEnabled)passwordHash=await hashPassword(lockPassword);
- let coverData='';
- const file=$('new-cover').files[0];
- if(file){if(file.size>1200000){alert('Ảnh bìa nên nhỏ hơn 1,2 MB để tránh đầy bộ nhớ.');return}coverData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+ let coverData=newCoverCropped;if($('new-cover').files[0]&&!coverData){alert('Hãy nhấn “Dùng ảnh này” để hoàn tất căn chỉnh ảnh bìa.');return}
  stories.push({id:Date.now().toString(),title,desc:$('new-desc').value.trim(),genre:$('new-genre').value,status:$('new-status').value,tags:parseTags($('new-tags').value),ageWarning:$('new-age-warning').checked,cover:coverData,passwordHash,createdAt:Date.now(),chapters:[]});
- if(save()){ $('new-title').value='';$('new-desc').value='';$('new-tags').value='';$('new-cover').value='';$('new-lock-enabled').checked=false;$('new-lock-password').value='';$('new-age-warning').checked=false;$('new-lock-password').disabled=true;render();alert('Đã tạo truyện!');page('manage')}
+ if(save()){ $('new-title').value='';$('new-desc').value='';$('new-tags').value='';$('new-cover').value='';newCoverCropped='';$('new-cover-preview-wrap').classList.add('hidden');$('new-cover-preview').removeAttribute('src');$('new-lock-enabled').checked=false;$('new-lock-password').value='';$('new-age-warning').checked=false;$('new-lock-password').disabled=true;render();alert('Đã tạo truyện!');page('manage')}
 };
 $('search').oninput=render;$('filter').onchange=render;$('new-lock-enabled').onchange=e=>{$('new-lock-password').disabled=!e.target.checked;if(!e.target.checked)$('new-lock-password').value=''};
 $('detail-content').onchange=e=>{if(e.target.id==='edit-remove-password'){$('edit-lock-password').disabled=e.target.checked;if(e.target.checked)$('edit-lock-password').value=''}};
@@ -368,11 +381,10 @@ $('detail-content').onclick=async e=>{
  if(e.target.id==='cancel-edit'||e.target.id==='cancel-edit-2'){openStory(currentId);return}
  if(e.target.id==='save-edit'){
   const s=current(),title=$('edit-title').value.trim();if(!title)return alert('Tên truyện không được để trống.');
-  let coverData=s.cover;const file=$('edit-cover').files[0];
-  if(file){if(file.size>1200000)return alert('Ảnh bìa nên nhỏ hơn 1,2 MB.');coverData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+  let coverData=s.cover;if($('edit-cover').files[0]&&!editCoverCropped)return alert('Hãy nhấn “Dùng ảnh này” để hoàn tất căn chỉnh ảnh bìa.');if(editCoverCropped)coverData=editCoverCropped;
   const newPassword=$('edit-lock-password').value,removePassword=$('edit-remove-password').checked;if(newPassword&&newPassword.length<4)return alert('Mật khẩu cần có ít nhất 4 ký tự.');
   if(newPassword){s.passwordHash=await hashPassword(newPassword);unlockedStories.delete(s.id)}else if(removePassword){delete s.passwordHash;unlockedStories.delete(s.id)}
-  s.title=title;s.desc=$('edit-desc').value.trim();s.genre=$('edit-genre').value;s.status=$('edit-status').value;s.tags=parseTags($('edit-tags').value);s.ageWarning=$('edit-age-warning').checked;s.cover=coverData;
+  s.title=title;s.desc=$('edit-desc').value.trim();s.genre=$('edit-genre').value;s.status=$('edit-status').value;s.tags=parseTags($('edit-tags').value);s.ageWarning=$('edit-age-warning').checked;s.cover=coverData;editCoverCropped='';
   if(save())openStory(currentId);return;
  }
  if(e.target.id==='add-chapter')showChapterModal();
