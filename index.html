@@ -138,6 +138,9 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
 <section id="page-detail" class="hidden"><div class="wrap">
  <button class="btn-light" data-page="library">← Quay lại tủ truyện</button><div id="detail-content" style="margin-top:18px"></div>
 </div></section>
+<section id="page-history" class="hidden"><div class="wrap"><button class="btn-light" data-page="home">← Trang chủ</button><div class="eyebrow">TÀI KHOẢN ĐỘC GIẢ</div><h2 style="margin:8px 0 18px">Lịch sử đọc truyện</h2><div id="history-page-list" class="grid"></div></div></section>
+<section id="page-following" class="hidden"><div class="wrap"><button class="btn-light" data-page="home">← Trang chủ</button><div class="eyebrow">TỦ TRUYỆN CỦA BẠN</div><h2 style="margin:8px 0 18px">Truyện đã theo dõi</h2><div id="following-page-list" class="grid"></div></div></section>
+<section id="page-notifications" class="hidden"><div class="wrap"><button class="btn-light" data-page="home">← Trang chủ</button><div class="eyebrow">CẬP NHẬT MỚI</div><h2 style="margin:8px 0 18px">Thông báo</h2><div id="notifications-page-list"></div></div></section>
 <section id="page-reader" class="hidden"><div class="wrap">
  <button class="btn-light" id="back-detail">← Quay lại truyện</button>
  <article class="reader"><div class="eyebrow" id="reader-book"></div><h2 id="reader-title" style="margin-top:10px"></h2><div class="reader-content" id="reader-text"></div>
@@ -340,9 +343,13 @@ $('manage-list').onclick=async e=>{
 
 function page(name){
  if(name==='manage'&&!adminAuthenticated){alert('Khu vực này chỉ dành cho chủ website. Hãy đăng nhập quản trị.');return;}
- ['home','library','manage','detail','reader'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
+ ['home','library','manage','detail','reader','history','following','notifications'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
  document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
  if(['home','library','manage'].includes(name))render();
+ if(['history','following','notifications'].includes(name))loadReaderAccountSections();
+ const route=name==='detail'?'#detail/'+encodeURIComponent(currentId||''):name==='reader'?'#reader/'+encodeURIComponent(currentId||'')+'/'+chapterIndex:'#'+name;
+ if(location.hash!==route)history.replaceState(null,'',route);
+ try{sessionStorage.setItem('tien_oi_den_di_route',JSON.stringify({name,currentId,chapterIndex}))}catch(e){}
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openStory(id){
@@ -385,6 +392,7 @@ document.addEventListener('click',async e=>{
  if(e.target.dataset.adminDeleteComment){if(!adminAuthenticated||!cloudToken)return alert('Bạn cần đăng nhập quản trị.');if(confirm('Quản trị viên xóa bình luận này?')){try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cloudToken},body:JSON.stringify({action:'deleteComment',commentId:e.target.dataset.adminDeleteComment})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Không xóa được bình luận.');loadStoryCommunity(currentId)}catch(err){alert(err.message)}}return}
  if(e.target.dataset.rate){try{await readerApi('rate',{storyId:currentId,rating:Number(e.target.dataset.rate)});loadStoryCommunity(currentId)}catch(err){alert(err.message)}return}
 
+ const accountPage=e.target.closest('[data-open-account-page]');if(accountPage){const target=accountPage.dataset.openAccountPage;$('reader-account-panel').classList.add('hidden');page(target);return}
  const nav=e.target.closest('[data-page]');if(nav){page(nav.dataset.page);return}
  const go=e.target.closest('[data-go]');if(go){page(go.dataset.go);return}
  const open=e.target.closest('[data-open]');if(open){openStory(open.dataset.open);return}
@@ -467,7 +475,7 @@ $('account-open').onclick=()=>openAccount('reader');
 $('account-avatar').onclick=()=>{openReaderAccountPanel();};
 document.addEventListener('click',e=>{if(!$('account-area').contains(e.target)){$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false')}});
 $('reader-panel-close').onclick=()=>$('reader-account-panel').classList.add('hidden');
-document.querySelectorAll('[data-account-section]').forEach(b=>b.onclick=()=>$(b.dataset.accountSection).classList.toggle('hidden'));
+document.querySelectorAll('[data-account-section]').forEach(b=>b.onclick=()=>{const key=b.dataset.accountSection;$('reader-account-panel').classList.add('hidden');if(key==='account-history')page('history');else if(key==='account-following')page('following');else if(key==='account-notifications')page('notifications');else $(key).classList.toggle('hidden')});
 let cropImage=null,cropX=0,cropY=0,cropZoom=1,cropDragging=false,cropPointer=null;
 function updateCropTransform(){const im=$('avatar-crop-image');im.style.transform='translate('+cropX+'px,'+cropY+'px) scale('+cropZoom+')'}
 function makeAvatarCrop(){if(!cropImage)return;const side=256,view=220,c=document.createElement('canvas');c.width=side;c.height=side;const ctx=c.getContext('2d');const scale=Math.max(side/cropImage.width,side/cropImage.height)*cropZoom;const w=cropImage.width*scale,h=cropImage.height*scale;ctx.drawImage(cropImage,(side-w)/2+cropX*side/view,(side-h)/2+cropY*side/view,w,h);profileImageDraft=c.toDataURL('image/jpeg',.86);$('profile-avatar-preview').src=profileImageDraft}
