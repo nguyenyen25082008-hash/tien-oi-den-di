@@ -201,7 +201,7 @@ try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(storie
 let cloudReady=false,cloudToken=sessionStorage.getItem('tien_oi_den_di_admin_token')||'',adminAuthenticated=false;
 let readerToken=localStorage.getItem('tien_oi_den_di_reader_token')||'',readerUser=null;
 let adminAccountToken=sessionStorage.getItem('tien_oi_den_di_admin_account_token')||'',adminUser=null,adminSetupMode=false;
-const readerApi=async(action,data={})=>{const authToken=adminAuthenticated&&adminAccountToken?adminAccountToken:readerToken;const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},body:JSON.stringify({action,...data})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Có lỗi xảy ra.');return d};
+const readerApi=async(action,data={})=>{const authToken=adminAuthenticated?(adminAccountToken||cloudToken):readerToken;const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},body:JSON.stringify({action,...data})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Có lỗi xảy ra.');return d};
 let profileImageDraft='',profileZoom=100;
 function openReaderAccountPanel(){
  const activeUser=adminAuthenticated?adminUser:readerUser;
