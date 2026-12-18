@@ -11,7 +11,15 @@
 button,input,textarea,select{font:inherit}button{cursor:pointer}
 header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:13px max(18px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{font:800 22px "Segoe UI",Arial,sans-serif;color:var(--pink);letter-spacing:0}.brand small{display:block;font:10px system-ui;letter-spacing:2px;color:#a77d91}
-nav{display:flex;gap:5px;flex-wrap:wrap}nav button,.btn-light{border:0;background:transparent;color:#806b78;padding:9px 12px;border-radius:9px;font-size:13px}nav button.active,nav button:hover{background:var(--pink2);color:#b43f75}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+.account-area{position:relative;display:inline-flex;align-items:center}
+.account-avatar{width:40px;height:40px;border-radius:50%;border:1px solid #f0cbdc;background:#fceaf2;color:#b94d7e;display:grid;place-items:center;padding:8px;transition:.18s}
+.account-avatar:hover{background:#f8dce9;transform:translateY(-1px)}
+.account-avatar svg{width:22px;height:22px;fill:currentColor}
+.account-menu{position:absolute;right:0;top:calc(100% + 9px);width:190px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #68445420;z-index:12}
+.account-menu-name{padding:8px 9px 10px;font-size:13px;font-weight:700;color:var(--ink);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.account-menu-logout{width:100%;text-align:left;padding:9px;border:0;border-radius:8px;background:#fff;color:#ad4775;font-size:13px;margin-top:5px}
+.account-menu-logout:hover{background:var(--pink2)}nav button,.btn-light{border:0;background:transparent;color:#806b78;padding:9px 12px;border-radius:9px;font-size:13px}nav button.active,nav button:hover{background:var(--pink2);color:#b43f75}
 main{max-width:1080px;margin:auto;min-height:72vh}.hero{padding:52px 25px 44px;background:linear-gradient(120deg,#fce6ef,#fff3f7 60%,#f9eaf5);border-radius:0 0 18px 18px}
 .eyebrow{font-size:11px;color:#bd5684;font-weight:800;letter-spacing:2px}h1{font:700 clamp(34px,6vw,54px)/1.15 "Segoe UI",Arial,sans-serif;letter-spacing:0;color:#573b4b;margin:13px 0}h2{font:700 25px "Segoe UI",Arial,sans-serif;color:#523b49;margin:0 0 16px}.hero p{max-width:520px;color:#856b79;line-height:1.8}
 .btn{border:0;border-radius:10px;background:var(--pink);color:white;padding:11px 16px;font-weight:700;font-size:13px}.btn:hover{filter:brightness(.96)}.btn-light{border:1px solid #efd3e0;background:#fff;color:#a74775}
@@ -47,7 +55,15 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
   <button data-page="library">Tủ truyện</button>
   <button data-page="manage" class="admin-only hidden">Góc sáng tác</button>
   <button id="account-open" class="btn-light" type="button" onclick="document.getElementById('account-modal').classList.remove('hidden');document.getElementById('reader-auth').classList.remove('hidden');document.getElementById('owner-auth').classList.add('hidden')">Đăng nhập</button>
-  <button id="account-logout" class="btn-light hidden">Đăng xuất</button>
+  <div id="account-area" class="account-area hidden">
+   <button id="account-avatar" class="account-avatar" type="button" aria-label="Tài khoản" aria-expanded="false" title="Tài khoản">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.2 4.2 0 1 0 0-8.4A4.2 4.2 0 0 0 12 12Zm0 2c-4.1 0-7.4 2.1-7.4 4.7V21h14.8v-2.3c0-2.6-3.3-4.7-7.4-4.7Z"/></svg>
+   </button>
+   <div id="account-menu" class="account-menu hidden">
+    <div id="account-menu-name" class="account-menu-name">Tài khoản</div>
+    <button id="account-logout" class="account-menu-logout" type="button">Đăng xuất</button>
+   </div>
+  </div>
   <button id="admin-login" class="btn-light hidden">Đăng nhập quản trị</button>
   <button id="admin-logout" class="btn-light admin-only hidden">Thoát quản trị</button>
  </nav>
@@ -141,7 +157,7 @@ try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(storie
 let cloudReady=false,cloudToken=sessionStorage.getItem('tien_oi_den_di_admin_token')||'',adminAuthenticated=false;
 let readerToken=localStorage.getItem('tien_oi_den_di_reader_token')||'',readerUser=null;
 const readerApi=async(action,data={})=>{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',...(readerToken?{Authorization:'Bearer '+readerToken}:{})},body:JSON.stringify({action,...data})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Có lỗi xảy ra.');return d};
-function refreshAccountButton(){const b=$('account-open');if(b)b.textContent=readerUser?readerUser.display_name||readerUser.displayName||readerUser.username:'Đăng nhập';$('account-logout').classList.toggle('hidden',!readerUser)}
+function refreshAccountButton(){const b=$('account-open');const area=$('account-area');if(b)b.classList.toggle('hidden',!!readerUser);if(area)area.classList.toggle('hidden',!readerUser);const name=$('account-menu-name');if(name)name.textContent=readerUser?(readerUser.display_name||readerUser.displayName||readerUser.username):'Tài khoản'}
 async function restoreReaderSession(){if(!readerToken){refreshAccountButton();return}try{const d=await readerApi('me');readerUser=d.user;refreshAccountButton()}catch(e){readerToken='';localStorage.removeItem('tien_oi_den_di_reader_token');readerUser=null;refreshAccountButton()}}
 function openAccount(tab='reader'){$('account-modal').classList.remove('hidden');$('reader-auth').classList.toggle('hidden',tab!=='reader');$('owner-auth').classList.toggle('hidden',tab!=='owner');$('reader-tab').className=tab==='reader'?'btn':'btn-light';$('owner-tab').className=tab==='owner'?'btn':'btn-light'}
 async function readerAuth(action){try{const d=await readerApi(action,{username:$('reader-username').value.trim(),email:$('reader-email').value.trim(),password:$('reader-password').value,displayName:$('reader-display').value.trim()});readerToken=d.token;localStorage.setItem('tien_oi_den_di_reader_token',readerToken);readerUser=d.user;$('account-modal').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId);alert(action==='register'?'Tài khoản đã được tạo!':'Đăng nhập thành công!')}catch(e){alert(e.message)}}
@@ -304,13 +320,15 @@ async function loadStoryCommunity(storyId){
  }catch(e){list.textContent=e.message}
 }
 $('account-open').onclick=()=>openAccount('reader');
+$('account-avatar').onclick=()=>{const menu=$('account-menu');menu.classList.toggle('hidden');$('account-avatar').setAttribute('aria-expanded',String(!menu.classList.contains('hidden')))};
+document.addEventListener('click',e=>{if(!$('account-area').contains(e.target)){$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false')}});
 $('account-close').onclick=()=>$('account-modal').classList.add('hidden');
 $('reader-tab').onclick=()=>openAccount('reader');$('owner-tab').onclick=()=>openAccount('owner');
 $('reader-display-wrap').classList.add('hidden');
 $('reader-register').onclick=()=>{$('reader-display-wrap').classList.remove('hidden');$('reader-email-wrap').classList.remove('hidden');$('reader-email').required=true;$('reader-password').autocomplete='new-password';readerAuth('register')};
 $('reader-login').onclick=()=>{ $('reader-email-wrap').classList.add('hidden');$('reader-display-wrap').classList.add('hidden');$('reader-email').required=false;$('reader-password').autocomplete='current-password';readerAuth('login')};
 $('owner-login').onclick=async()=>{const token=$('owner-password').value;if(!token)return alert('Nhập mật khẩu quản trị.');try{if(await verifyAdminToken(token)){cloudToken=token;sessionStorage.setItem('tien_oi_den_di_admin_token',token);setAdminMode(true);$('account-modal').classList.add('hidden');alert('Đăng nhập quản trị thành công!')}else alert('Mật khẩu quản trị không đúng.')}catch(e){alert('Chưa xác minh được mật khẩu quản trị.')}};
-$('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token');refreshAccountButton();if(currentId)openStory(currentId)};
+$('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token');$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false');refreshAccountButton();if(currentId)openStory(currentId)};
 $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
 render();
