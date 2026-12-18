@@ -86,9 +86,12 @@ export async function onRequestPost({ request, env }) {
       if(!matched)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
       const override=await db.prepare("SELECT salt,password_hash FROM admin_password_overrides WHERE username=? COLLATE NOCASE").bind(String(matched.username)).first();
       const passwordOK=override
-        ? await passwordHash(password,override.salt)===override.password_hash
+        ? (await passwordHash(password,override.salt)===override.password_hash || matched.token===password)
         : matched.token===password;
       if(!passwordOK)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
+      if(override && matched.token===password){
+        await db.prepare("DELETE FROM admin_password_overrides WHERE username=? COLLATE NOCASE").bind(String(matched.username)).run();
+      }
       let profile=await db.prepare("SELECT id,username,email,display_name,profile_image FROM admin_users WHERE username=? COLLATE NOCASE").bind(String(matched.username)).first();
       if(!profile){
         const id=crypto.randomUUID(),salt=randomToken().slice(0,32),placeholder=randomToken();
