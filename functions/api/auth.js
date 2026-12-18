@@ -24,6 +24,9 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, profile_image TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS site_notifications (id TEXT PRIMARY KEY, recipient_id TEXT NOT NULL, actor_id TEXT NOT NULL, kind TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER, target_id TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS chapter_likes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS chapter_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS chapter_ratings (user_id TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,story_id,chapter_index))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
@@ -212,6 +215,36 @@ export async function onRequestPost({ request, env }) {
       else {await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();const owner=await db.prepare("SELECT user_id,story_id FROM reader_comments WHERE id=?").bind(id).first();if(owner)await notify(db,{recipient:owner.user_id,actor:user.id,kind:"commentLike",storyId:owner.story_id,targetId:id,message:"Có người thích bình luận của bạn"});}
       const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_comment_likes WHERE comment_id=?").bind(id).first();
       return json({ok:true,liked:!found,count:count.total});
+    }
+    if (action === "chapterLikeStatus" || action === "chapterFavoriteStatus") {
+      const storyId=String(body.storyId||"").slice(0,100),chapterIndex=Math.max(0,Math.floor(Number(body.chapterIndex)||0)),table=action==="chapterLikeStatus"?"chapter_likes":"chapter_favorites";
+      const own=await db.prepare("SELECT 1 AS yes FROM "+table+" WHERE user_id=? AND story_id=? AND chapter_index=?").bind(user.id,storyId,chapterIndex).first();
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM "+table+" WHERE story_id=? AND chapter_index=?").bind(storyId,chapterIndex).first();
+      return json({ok:true,active:!!own,count:count.total||0});
+    }
+    if (action === "chapterLike" || action === "chapterFavorite") {
+      const storyId=String(body.storyId||"").slice(0,100),chapterIndex=Math.max(0,Math.floor(Number(body.chapterIndex)||0)),table=action==="chapterLike"?"chapter_likes":"chapter_favorites";
+      if(!storyId)return json({ok:false,error:"Thiếu mã truyện."},400);
+      const found=await db.prepare("SELECT 1 AS yes FROM "+table+" WHERE user_id=? AND story_id=? AND chapter_index=?").bind(user.id,storyId,chapterIndex).first();
+      if(found)await db.prepare("DELETE FROM "+table+" WHERE user_id=? AND story_id=? AND chapter_index=?").bind(user.id,storyId,chapterIndex).run();
+      else {await db.prepare("INSERT INTO "+table+"(user_id,story_id,chapter_index) VALUES(?,?,?)").bind(user.id,storyId,chapterIndex).run();await notify(db,{actor:user.id,kind:action,storyId,chapterIndex,message:action==="chapterLike"?"Có người thích chương truyện":"Có người lưu chương truyện"});}
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM "+table+" WHERE story_id=? AND chapter_index=?").bind(storyId,chapterIndex).first();
+      return json({ok:true,active:!found,count:count.total||0});
+    }
+    if (action === "chapterRatingStatus") {
+      const storyId=String(body.storyId||"").slice(0,100),chapterIndex=Math.max(0,Math.floor(Number(body.chapterIndex)||0));
+      const own=await db.prepare("SELECT rating FROM chapter_ratings WHERE user_id=? AND story_id=? AND chapter_index=?").bind(user.id,storyId,chapterIndex).first();
+      const stats=await db.prepare("SELECT AVG(rating) AS average,COUNT(*) AS total FROM chapter_ratings WHERE story_id=? AND chapter_index=?").bind(storyId,chapterIndex).first();
+      return json({ok:true,rating:own?.rating||0,average:Number(stats.average||0),count:stats.total||0});
+    }
+    if (action === "chapterRate") {
+      const storyId=String(body.storyId||"").slice(0,100),chapterIndex=Math.max(0,Math.floor(Number(body.chapterIndex)||0)),rating=Math.floor(Number(body.rating));
+      if(!storyId||rating<1||rating>5)return json({ok:false,error:"Hãy chọn mức đánh giá từ 1 đến 5 sao."},400);
+      const prior=await db.prepare("SELECT rating FROM chapter_ratings WHERE user_id=? AND story_id=? AND chapter_index=?").bind(user.id,storyId,chapterIndex).first();
+      await db.prepare("INSERT INTO chapter_ratings(user_id,story_id,chapter_index,rating) VALUES(?,?,?,?) ON CONFLICT(user_id,story_id,chapter_index) DO UPDATE SET rating=excluded.rating,updated_at=CURRENT_TIMESTAMP").bind(user.id,storyId,chapterIndex,rating).run();
+      if(!prior)await notify(db,{actor:user.id,kind:"chapterRating",storyId,chapterIndex,message:"Có đánh giá mới cho chương truyện"});
+      const stats=await db.prepare("SELECT AVG(rating) AS average,COUNT(*) AS total FROM chapter_ratings WHERE story_id=? AND chapter_index=?").bind(storyId,chapterIndex).first();
+      return json({ok:true,rating,average:Number(stats.average||0),count:stats.total||0});
     }
     if (action === "ratingStatus") {
       const storyId=String(body.storyId||"").slice(0,100);
