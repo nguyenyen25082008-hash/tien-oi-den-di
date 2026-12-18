@@ -21,6 +21,8 @@ async function passwordHash(password, salt) {
 async function schema(db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, profile_image TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
@@ -37,9 +39,12 @@ async function schema(db) {
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function sessionUser(request, db) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
   if (!token) return null;
-  const row = await db.prepare("SELECT u.id, u.username, u.display_name, u.email, u.profile_image FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token), Math.floor(Date.now()/1000)).first();
+  const tokenHash=await digest(token),now=Math.floor(Date.now()/1000);
+  const admin=await db.prepare("SELECT u.username,u.display_name,u.email,u.profile_image FROM admin_sessions s JOIN admin_users u ON u.id='__admin__' WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
+  if(admin)return {id:"__admin__",...admin,is_admin:true};
+  const row = await db.prepare("SELECT u.id, u.username, u.display_name, u.email, u.profile_image FROM reader_sessions s JOIN reader_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
   return row || null;
 }
 export async function onRequestPost({ request, env }) {
@@ -48,6 +53,26 @@ export async function onRequestPost({ request, env }) {
     await schema(db);
     const body = await request.json();
     const action = String(body.action || "");
+    if (action === "adminRegister") {
+      if (!env.ADMIN_TOKEN || (request.headers.get("Authorization") || "") !== "Bearer " + env.ADMIN_TOKEN) return json({ok:false,error:"Cần xác minh quyền quản trị hiện tại để tạo tài khoản admin đầu tiên."},401);
+      const exists=await db.prepare("SELECT id FROM admin_users LIMIT 1").first();
+      if(exists)return json({ok:false,error:"Tài khoản quản trị đã được thiết lập. Hãy đăng nhập bằng tài khoản admin."},409);
+      const username=String(body.username||"").trim().toLowerCase(),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),displayName=String(body.displayName||username).trim().slice(0,40);
+      if(!/^[a-z0-9_]{3,30}$/.test(username))return json({ok:false,error:"Tên đăng nhập cần 3–30 ký tự, chỉ gồm chữ thường, số và dấu gạch dưới."},400);
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return json({ok:false,error:"Email không hợp lệ."},400);
+      if(password.length<8||password.length>128)return json({ok:false,error:"Mật khẩu cần ít nhất 8 ký tự."},400);
+      const salt=randomToken().slice(0,32),hash=await passwordHash(password,salt);
+      await db.prepare("INSERT INTO admin_users(id,username,email,display_name,salt,password_hash) VALUES('__admin__',?,?,?,?,?)").bind(username,email,displayName||username,salt,hash).run();
+      const token=randomToken();await db.prepare("INSERT INTO admin_sessions(token_hash,expires_at) VALUES(?,?)").bind(await digest(token),Math.floor(Date.now()/1000)+2592000).run();
+      return json({ok:true,token,user:{id:"__admin__",username,displayName:displayName||username,email,isAdmin:true}});
+    }
+    if (action === "adminLogin") {
+      const login=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
+      const row=await db.prepare("SELECT username,email,display_name,profile_image,salt,password_hash FROM admin_users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE").bind(login,login).first();
+      if(!row||await passwordHash(password,row.salt)!==row.password_hash)return json({ok:false,error:"Tên đăng nhập hoặc mật khẩu admin không đúng."},401);
+      const token=randomToken();await db.prepare("INSERT INTO admin_sessions(token_hash,expires_at) VALUES(?,?)").bind(await digest(token),Math.floor(Date.now()/1000)+2592000).run();
+      return json({ok:true,token,user:{id:"__admin__",username:row.username,email:row.email,displayName:row.display_name,profileImage:row.profile_image||null,isAdmin:true}});
+    }
     if (action === "register") {
       const username = String(body.username || "").trim().toLowerCase();
       const email = String(body.email || "").trim().toLowerCase();
@@ -81,25 +106,28 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
       return json({ok:true});
     }
-    const adminMode = !!env.ADMIN_TOKEN && (request.headers.get("Authorization") || "") === "Bearer " + env.ADMIN_TOKEN;
-    const user = adminMode ? {id:"__admin__",username:"admin",display_name:"Quản trị viên",email:null,profile_image:null} : await sessionUser(request, db);
+    const legacyAdminMode = !!env.ADMIN_TOKEN && (request.headers.get("Authorization") || "") === "Bearer " + env.ADMIN_TOKEN;
+    const user = legacyAdminMode ? {id:"__admin__",username:"admin",display_name:"Quản trị viên",email:null,profile_image:null,is_admin:true} : await sessionUser(request, db);
+    const adminMode=!!user?.is_admin;
     if (!user) return json({ok:false,error:"Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}, 401);
-    if (action === "me") return json({ok:true,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image}});
+    if (action === "me") return json({ok:true,user:{id:user.id,username:user.username,displayName:user.display_name,email:user.email,profileImage:user.profile_image,isAdmin:adminMode}});
     if (action === "profile") {
       const displayName=String(body.displayName||"").trim().slice(0,40);
       const profileImage=String(body.profileImage||"");
       if(!displayName) return json({ok:false,error:"Tên hiển thị không được để trống."},400);
       if(profileImage.length>700000) return json({ok:false,error:"Ảnh đại diện quá lớn. Hãy chọn ảnh nhỏ hơn."},400);
-      await db.prepare("UPDATE reader_users SET display_name=?,profile_image=? WHERE id=?").bind(displayName,profileImage||null,user.id).run();
+      if(user.is_admin)await db.prepare("UPDATE admin_users SET display_name=?,profile_image=? WHERE id='__admin__'").bind(displayName,profileImage||null).run();
+      else await db.prepare("UPDATE reader_users SET display_name=?,profile_image=? WHERE id=?").bind(displayName,profileImage||null,user.id).run();
       return json({ok:true,user:{id:user.id,username:user.username,displayName,email:user.email,profileImage:profileImage||null}});
     }
     if (action === "changePassword") {
       const oldPassword=String(body.oldPassword||""),newPassword=String(body.newPassword||"");
       if(newPassword.length<8||newPassword.length>128) return json({ok:false,error:"Mật khẩu mới cần có ít nhất 8 ký tự."},400);
-      const row=await db.prepare("SELECT salt,password_hash FROM reader_users WHERE id=?").bind(user.id).first();
+      const row=user.is_admin?await db.prepare("SELECT salt,password_hash FROM admin_users WHERE id='__admin__'").first():await db.prepare("SELECT salt,password_hash FROM reader_users WHERE id=?").bind(user.id).first();
       if(!row||await passwordHash(oldPassword,row.salt)!==row.password_hash) return json({ok:false,error:"Mật khẩu hiện tại không đúng."},400);
       const salt=randomToken().slice(0,32),hash=await passwordHash(newPassword,salt);
-      await db.prepare("UPDATE reader_users SET salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
+      if(user.is_admin)await db.prepare("UPDATE admin_users SET salt=?,password_hash=? WHERE id='__admin__'").bind(salt,hash).run();
+      else await db.prepare("UPDATE reader_users SET salt=?,password_hash=? WHERE id=?").bind(salt,hash,user.id).run();
       return json({ok:true});
     }
     if (action === "history") {
@@ -112,7 +140,9 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "logout") {
       const token=(request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
-      await db.prepare("DELETE FROM reader_sessions WHERE token_hash=?").bind(await digest(token)).run();
+      const hash=await digest(token);
+      await db.prepare("DELETE FROM reader_sessions WHERE token_hash=?").bind(hash).run();
+      await db.prepare("DELETE FROM admin_sessions WHERE token_hash=?").bind(hash).run();
       return json({ok:true});
     }
     if (action === "favorites") {
