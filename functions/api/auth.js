@@ -47,7 +47,7 @@ export async function onRequestPost({ request, env }) {
       const displayName = String(body.displayName || username).trim().slice(0, 40);
       const password = String(body.password || "");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ ok:false, error:"Bạn cần nhập một địa chỉ email hợp lệ." }, 400);
-      if (!/^[a-z0-9_]{4,24}$/.test(username)) return json({ ok:false, error:"Tên tài khoản phải có 4–24 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới." }, 400);
+      if (!username || username.length > 100) return json({ ok:false, error:"Bạn cần nhập tên tài khoản (tối đa 100 ký tự)." }, 400);
       if (password.length < 8 || password.length > 128) return json({ ok:false, error:"Mật khẩu cần có ít nhất 8 ký tự." }, 400);
       const salt = randomToken().slice(0, 32);
       const hash = await passwordHash(password, salt);
