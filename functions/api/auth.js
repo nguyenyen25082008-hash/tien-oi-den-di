@@ -84,6 +84,12 @@ export async function onRequestPost({ request, env }) {
       else await db.prepare("INSERT INTO reader_favorites (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();
       return json({ok:true,saved:!found});
     }
+    if (action === "voteStatus") {
+      const storyId=String(body.storyId||"").slice(0,100);
+      const found=await db.prepare("SELECT 1 AS yes FROM reader_votes WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_votes WHERE story_id=?").bind(storyId).first();
+      return json({ok:true,voted:!!found,count:count.total});
+    }
     if (action === "vote") {
       const storyId=String(body.storyId||"").slice(0,100);
       if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
