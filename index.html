@@ -164,14 +164,9 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
   <p class="notice">Mỗi tài khoản có danh sách truyện yêu thích, lượt bình chọn và bình luận riêng.</p>
  </div>
  <div id="owner-auth" class="hidden">
-  <p class="notice">Tài khoản quản trị có tên đăng nhập, email, mật khẩu và hồ sơ riêng. Khi thiết lập lần đầu, cần xác minh bằng mật khẩu quản trị hiện tại.</p>
-  <div class="field"><label id="owner-login-name">Tên đăng nhập hoặc email</label><input id="owner-username" autocomplete="username" placeholder="Tên đăng nhập hoặc email"></div>
-  <div id="admin-bootstrap-wrap" class="hidden">
-   <div class="field"><label>Email quản trị</label><input id="owner-email" type="email" autocomplete="email" placeholder="email@example.com"></div>
-   <div class="field"><label>Tên hiển thị</label><input id="owner-display" maxlength="40" placeholder="Tên hiển thị khi bình luận"></div>
-   <div class="field"><label>Mật khẩu quản trị hiện tại (xác minh lần đầu)</label><input id="owner-bootstrap-password" type="password" autocomplete="current-password"></div>
-  </div>
-  <div class="field"><label>Mật khẩu tài khoản admin</label><input id="owner-password" type="password" autocomplete="current-password" placeholder="Ít nhất 8 ký tự"></div>
+  <p class="notice">Đăng nhập bằng một trong các tài khoản quản trị đã được cấu hình trong Cloudflare. Hai tài khoản có mật khẩu riêng và quyền quản trị ngang nhau.</p>
+  <div class="field"><label>Tên đăng nhập admin</label><input id="owner-username" autocomplete="username" placeholder="Tên đăng nhập"></div>
+  <div class="field"><label>Mật khẩu admin</label><input id="owner-password" type="password" autocomplete="current-password" placeholder="Mật khẩu quản trị"></div>
   <button class="btn" id="owner-login" type="button">Đăng nhập quản trị</button>
  </div></div></div>
  <div class="account-section"><button class="account-section-toggle" data-account-section="account-history">Lịch sử đọc truyện <span>⌄</span></button><div id="account-history" class="account-section-body hidden"><div id="account-history-list" class="notice">Chưa có lịch sử đọc.</div></div></div>
@@ -266,10 +261,7 @@ async function restoreAdminSession(){
  if(!cloudToken)return;
  try{if(await verifyAdminToken(cloudToken)){setAdminMode(true);refreshAccountButton()}else{sessionStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';}}catch(e){}
 }
-async function loginAdmin(){
- const token=prompt('Nhập mật khẩu quản trị của website:');if(!token)return;
- try{if(await verifyAdminToken(token)){cloudToken=token;sessionStorage.setItem('tien_oi_den_di_admin_token',token);setAdminMode(true);alert('Đăng nhập quản trị thành công!');}else alert('Mật khẩu quản trị không đúng.');}catch(e){alert('Chưa xác minh được mật khẩu. Hãy thử lại sau.');}
-}
+async function loginAdmin(){openAccount('owner')}
 function logoutAdmin(){cloudToken='';adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_token');sessionStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false);refreshAccountButton();alert('Đã đăng xuất chế độ quản trị.');}
 async function syncToCloud(){
  if(!cloudReady||!adminAuthenticated||!cloudToken)return;
@@ -500,8 +492,24 @@ $('reader-tab').onclick=()=>openAccount('reader');$('owner-tab').onclick=()=>ope
 $('reader-display-wrap').classList.add('hidden');
 $('reader-register').onclick=()=>{$('reader-display-wrap').classList.remove('hidden');$('reader-email-wrap').classList.remove('hidden');$('reader-email').required=true;$('reader-password').autocomplete='new-password';readerAuth('register')};
 $('reader-login').onclick=()=>{ $('reader-email-wrap').classList.add('hidden');$('reader-display-wrap').classList.add('hidden');$('reader-email').required=false;$('reader-password').autocomplete='current-password';readerAuth('login')};
-async function prepareAdminAccountForm(){try{const d=await readerApi('adminStatus');adminSetupMode=!d.configured;$('admin-bootstrap-wrap').classList.toggle('hidden',!adminSetupMode);$('owner-login').textContent=adminSetupMode?'Tạo tài khoản quản trị':'Đăng nhập quản trị';$('owner-login-name').textContent=adminSetupMode?'Tên đăng nhập admin':'Tên đăng nhập hoặc email';}catch(e){$('admin-bootstrap-wrap').classList.remove('hidden');adminSetupMode=true}}
-$('owner-login').onclick=async()=>{const username=$('owner-username').value.trim(),password=$('owner-password').value;if(!username||!password)return alert('Nhập tên đăng nhập và mật khẩu.');try{let d;if(adminSetupMode){const legacy=$('owner-bootstrap-password').value;if(!legacy)return alert('Nhập mật khẩu quản trị hiện tại để xác lập tài khoản admin lần đầu.');if(!await verifyAdminToken(legacy))return alert('Mật khẩu quản trị hiện tại không đúng.');cloudToken=legacy;sessionStorage.setItem('tien_oi_den_di_admin_token',legacy);d=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+legacy},body:JSON.stringify({action:'adminRegister',username,email:$('owner-email').value.trim(),password,displayName:$('owner-display').value.trim()})}).then(x=>x.json());if(!d.ok)throw Error(d.error||'Không tạo được tài khoản admin.')}else d=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'adminLogin',username,password})}).then(x=>x.json());if(!d.ok)throw Error(d.error||'Đăng nhập thất bại.');adminAccountToken=d.token;cloudToken=d.token;adminUser=d.user;sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);setAdminMode(true);$('account-modal').classList.add('hidden');refreshAccountButton();alert(adminSetupMode?'Đã tạo tài khoản admin và đăng nhập thành công!':'Đăng nhập quản trị thành công!')}catch(e){alert(e.message)}};
+async function prepareAdminAccountForm(){
+ $('owner-login').textContent='Đăng nhập quản trị';
+ try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'adminStatus'})});const d=await r.json();if(!d.configured)$('owner-auth').querySelector('.notice').textContent='Chưa cấu hình tài khoản quản trị. Hãy thêm ADMIN_USERNAME_1, ADMIN_TOKEN_1 và ADMIN_USERNAME_2, ADMIN_TOKEN_2 trong Cloudflare.';}
+ catch(e){}
+}
+$('owner-login').onclick=async()=>{
+ const username=$('owner-username').value.trim(),password=$('owner-password').value;
+ if(!username||!password)return alert('Nhập tên đăng nhập và mật khẩu.');
+ try{
+  const d=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'adminLogin',username,password})}).then(x=>x.json());
+  if(!d.ok)throw Error(d.error||'Đăng nhập thất bại.');
+  adminAccountToken=d.token;cloudToken=d.token;adminUser=d.user;
+  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
+  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
+  setAdminMode(true);$('account-modal').classList.add('hidden');refreshAccountButton();
+  alert('Đăng nhập quản trị thành công!');
+ }catch(e){alert(e.message)}
+};
 $('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if(adminAuthenticated){adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false)}else{readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token')}$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false');refreshAccountButton();if(currentId)openStory(currentId)};
 $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
