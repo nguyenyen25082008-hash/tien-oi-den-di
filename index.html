@@ -316,6 +316,28 @@ function render(){
  $('count').textContent=publicStories.length+' tác phẩm';
  $('manage-list').innerHTML=stories.length?newestFirst(stories).map(s=>`<div class="chapter"><div style="min-width:0"><b>${esc(s.title)}</b><div class="desc">${s.chapters.length} chương · ${esc(s.status)} · ${isPublished(s)?'Đã đăng':'Bản nháp'}</div></div><div class="row" style="flex:0 0 auto"><button class="btn-light" data-edit="${s.id}">Mở</button>${!isPublished(s)?`<button class="btn" data-publish="${s.id}">Đăng truyện</button>`:''}<button class="btn-light" data-delete="${s.id}">Xóa</button></div></div>`).join(''):'<div class="empty">Bạn chưa tạo truyện nào.</div>';
 }
+
+$('manage-list').onclick=async e=>{
+ const button=e.target.closest('button[data-edit],button[data-publish],button[data-delete]');
+ if(!button)return;
+ const id=button.dataset.edit||button.dataset.publish||button.dataset.delete;
+ const story=get(id);if(!story)return;
+ if(button.dataset.edit){openStory(id);return}
+ if(button.dataset.publish){
+  if(!adminAuthenticated)return alert('Vui lòng đăng nhập quản trị.');
+  if(!confirm('Đăng truyện “'+story.title+'” để độc giả có thể nhìn thấy?'))return;
+  story.published=true;story.publishedAt=Date.now();
+  if(save()){render();alert('Đã đăng truyện!');}
+  return;
+ }
+ if(button.dataset.delete){
+  if(!adminAuthenticated)return alert('Vui lòng đăng nhập quản trị.');
+  if(!confirm('Bạn có chắc muốn xóa truyện “'+story.title+'” và toàn bộ chương?'))return;
+  stories=stories.filter(item=>item.id!==id);
+  if(save()){render();alert('Đã xóa truyện.');}
+ }
+};
+
 function page(name){
  if(name==='manage'&&!adminAuthenticated){alert('Khu vực này chỉ dành cho chủ website. Hãy đăng nhập quản trị.');return;}
  ['home','library','manage','detail','reader'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
