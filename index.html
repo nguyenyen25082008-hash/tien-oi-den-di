@@ -222,7 +222,7 @@ function openReaderAccountPanel(){
  loadReaderAccountSections();
 }
 function dateLabel(value){if(!value)return 'Chưa rõ thời gian';const d=new Date(value);return Number.isNaN(d.getTime())?'':d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}
-async function loadReaderAccountSections(){if(!readerUser)return;try{
+async function loadReaderAccountSections(){if(!readerUser&&!adminAuthenticated)return;try{
  const [fav,hist,notices]=await Promise.all([readerApi('favorites'),readerApi('history'),readerApi('notifications')]);
  const followed=(fav.favorites||[]).map(x=>({story:get(x.storyId),followedAt:Number(x.followedAt||0)})).filter(x=>x.story&&isPublished(x.story));
  const historyItems=(hist.history||[]).map(x=>({entry:x,story:get(x.storyId)})).filter(x=>x.story&&isPublished(x.story));
@@ -330,14 +330,14 @@ $('manage-list').onclick=async e=>{
  }
 };
 
-function page(name){
+function page(name,options={}){
  if(name==='manage'&&!adminAuthenticated){alert('Khu vực này chỉ dành cho chủ website. Hãy đăng nhập quản trị.');return;}
  ['home','library','manage','detail','reader','history','following','notifications'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
  document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
  if(['home','library','manage'].includes(name))render();
  if(['history','following','notifications'].includes(name))loadReaderAccountSections();
  const route=name==='detail'?'#detail/'+encodeURIComponent(currentId||''):name==='reader'?'#reader/'+encodeURIComponent(currentId||'')+'/'+chapterIndex:'#'+name;
- if(location.hash!==route)history.replaceState(null,'',route);
+ if(location.hash!==route){if(options.replace)history.replaceState({name},'',route);else history.pushState({name},'',route)}
  try{sessionStorage.setItem('tien_oi_den_di_route',JSON.stringify({name,currentId,chapterIndex}))}catch(e){}
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -497,7 +497,7 @@ $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
 // Dùng duy nhất các handler onclick đã khai báo phía trên; không chặn sự kiện ở pha capture.
 async function restoreRoute(){const p=location.hash.replace(/^#/,'').split('/'),name=p[0];if(name==='detail'&&p[1]){openStory(decodeURIComponent(p[1]));return}if(name==='reader'&&p[1]){const id=decodeURIComponent(p[1]);if(get(id)){currentId=id;await readChapter(Math.max(0,Number(p[2])||0));return}}if(['library','history','following','notifications'].includes(name)){page(name);return}page('home')}
-window.addEventListener('hashchange',()=>{if(location.hash)restoreRoute()});
+window.addEventListener('popstate',()=>{if(location.hash)restoreRoute();else page('home',{replace:true})});
 render();
 restoreReaderSession();setTimeout(()=>{if(location.hash&&location.hash!=='#home')restoreRoute()},0);
 refreshAccountButton();
