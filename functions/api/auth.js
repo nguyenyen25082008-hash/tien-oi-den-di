@@ -263,7 +263,8 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === "deleteComment") {
       const id=String(body.commentId||"");
-      await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
+      if(adminMode)await db.prepare("DELETE FROM reader_comments WHERE id=?").bind(id).run();
+      else await db.prepare("DELETE FROM reader_comments WHERE id=? AND user_id=?").bind(id,user.id).run();
       await db.prepare("DELETE FROM reader_comment_likes WHERE comment_id=?").bind(id).run();
       return json({ok:true});
     }
