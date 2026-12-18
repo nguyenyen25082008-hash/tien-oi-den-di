@@ -23,6 +23,7 @@ async function schema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, profile_image TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS site_notifications (id TEXT PRIMARY KEY, recipient_id TEXT NOT NULL, actor_id TEXT NOT NULL, kind TEXT NOT NULL, story_id TEXT NOT NULL, chapter_index INTEGER, target_id TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
@@ -37,6 +38,10 @@ async function schema(db) {
   try { await db.prepare("ALTER TABLE reader_favorites ADD COLUMN followed_at INTEGER NOT NULL DEFAULT 0").run(); } catch (e) {}
   await db.prepare("UPDATE reader_favorites SET followed_at=CAST(strftime('%s',created_at) AS INTEGER)*1000 WHERE followed_at=0").run();
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
+}
+async function notify(db,{recipient="__admin__",actor,kind,storyId,chapterIndex=null,targetId=null,message}) {
+  if(!recipient||recipient===actor)return;
+  await db.prepare("INSERT INTO site_notifications(id,recipient_id,actor_id,kind,story_id,chapter_index,target_id,message) VALUES(?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),recipient,actor,kind,storyId,chapterIndex,targetId,String(message||kind).slice(0,240)).run();
 }
 async function sessionUser(request, db) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
@@ -154,15 +159,16 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
     }
     if (action === "notifications") {
+      const events=await db.prepare("SELECT n.id,n.kind,n.story_id AS storyId,n.chapter_index AS chapterIndex,n.target_id AS targetId,n.message,n.created_at AS createdAt,COALESCE(u.display_name,CASE WHEN n.actor_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName FROM site_notifications n LEFT JOIN reader_users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT 200").bind(user.id).all();
       const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,COALESCE(u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
-      return json({ok:true,replies:rows.results||[]});
+      return json({ok:true,replies:rows.results||[],events:events.results||[]});
     }
     if (action === "favorite") {
       const storyId=String(body.storyId||"").slice(0,100);
       if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
       const found=await db.prepare("SELECT 1 AS yes FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
       if(found) await db.prepare("DELETE FROM reader_favorites WHERE user_id=? AND story_id=?").bind(user.id,storyId).run();
-      else await db.prepare("INSERT INTO reader_favorites (user_id,story_id,followed_at) VALUES (?,?,?)").bind(user.id,storyId,Date.now()).run();
+      else {await db.prepare("INSERT INTO reader_favorites (user_id,story_id,followed_at) VALUES (?,?,?)").bind(user.id,storyId,Date.now()).run();await notify(db,{actor:user.id,kind:"favorite",storyId,message:"Đã lưu truyện của bạn"});}
       return json({ok:true,saved:!found});
     }
     if (action === "voteStatus") {
@@ -176,7 +182,7 @@ export async function onRequestPost({ request, env }) {
       if(!storyId) return json({ok:false,error:"Thiếu mã truyện."},400);
       const found=await db.prepare("SELECT 1 AS yes FROM reader_votes WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
       if(found) await db.prepare("DELETE FROM reader_votes WHERE user_id=? AND story_id=?").bind(user.id,storyId).run();
-      else await db.prepare("INSERT INTO reader_votes (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();
+      else {await db.prepare("INSERT INTO reader_votes (user_id,story_id) VALUES (?,?)").bind(user.id,storyId).run();await notify(db,{actor:user.id,kind:"vote",storyId,message:"Có lượt bình chọn mới cho truyện"});}
       const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_votes WHERE story_id=?").bind(storyId).first();
       return json({ok:true,voted:!found,count:count.total});
     }
@@ -193,13 +199,15 @@ export async function onRequestPost({ request, env }) {
       if(replyTo){const parent=await db.prepare("SELECT id FROM reader_comments WHERE id=? AND story_id=?").bind(replyTo,storyId).first();if(!parent)return json({ok:false,error:"Bình luận được trả lời không còn tồn tại."},404);}
       const id=crypto.randomUUID();
       await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body,reply_to) VALUES (?,?,?,?,?)").bind(id,user.id,storyId,comment,replyTo).run();
+      if(replyTo){const parent=await db.prepare("SELECT user_id FROM reader_comments WHERE id=?").bind(replyTo).first();await notify(db,{recipient:parent?.user_id,actor:user.id,kind:"reply",storyId,targetId:replyTo,message:"Có người trả lời bình luận của bạn"});}
+      else await notify(db,{actor:user.id,kind:"comment",storyId,message:"Có bình luận mới trong truyện của bạn"});
       return json({ok:true,id});
     }
     if (action === "commentLike") {
       const id=String(body.commentId||"");
       const found=await db.prepare("SELECT 1 AS yes FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).first();
       if(found) await db.prepare("DELETE FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).run();
-      else await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();
+      else {await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();const owner=await db.prepare("SELECT user_id,story_id FROM reader_comments WHERE id=?").bind(id).first();if(owner)await notify(db,{recipient:owner.user_id,actor:user.id,kind:"commentLike",storyId:owner.story_id,targetId:id,message:"Có người thích bình luận của bạn"});}
       const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_comment_likes WHERE comment_id=?").bind(id).first();
       return json({ok:true,liked:!found,count:count.total});
     }
@@ -212,7 +220,9 @@ export async function onRequestPost({ request, env }) {
     if (action === "rate") {
       const storyId=String(body.storyId||"").slice(0,100),rating=Math.floor(Number(body.rating));
       if(!storyId||rating<1||rating>5)return json({ok:false,error:"Hãy chọn mức đánh giá từ 1 đến 5 sao."},400);
+      const prior=await db.prepare("SELECT rating FROM reader_ratings WHERE user_id=? AND story_id=?").bind(user.id,storyId).first();
       await db.prepare("INSERT INTO reader_ratings(user_id,story_id,rating) VALUES(?,?,?) ON CONFLICT(user_id,story_id) DO UPDATE SET rating=excluded.rating,updated_at=CURRENT_TIMESTAMP").bind(user.id,storyId,rating).run();
+      if(!prior)await notify(db,{actor:user.id,kind:"rating",storyId,message:"Có đánh giá mới cho truyện"});
       const stats=await db.prepare("SELECT AVG(rating) AS average,COUNT(*) AS total FROM reader_ratings WHERE story_id=?").bind(storyId).first();
       return json({ok:true,rating,average:Number(stats.average||0),count:stats.total||0});
     }
