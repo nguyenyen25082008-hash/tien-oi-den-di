@@ -20,12 +20,14 @@ async function passwordHash(password, salt) {
 }
 async function schema(db) {
   await db.batch([
-    db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reader_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, email TEXT, display_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_favorites (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_votes (user_id TEXT NOT NULL, story_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, story_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS reader_comments (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, story_id TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
   ]);
+  try { await db.prepare("ALTER TABLE reader_users ADD COLUMN email TEXT").run(); } catch (e) {}
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS reader_users_email_unique ON reader_users(email COLLATE NOCASE)").run();
 }
 async function sessionUser(request, db) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
@@ -41,16 +43,18 @@ export async function onRequestPost({ request, env }) {
     const action = String(body.action || "");
     if (action === "register") {
       const username = String(body.username || "").trim().toLowerCase();
+      const email = String(body.email || "").trim().toLowerCase();
       const displayName = String(body.displayName || username).trim().slice(0, 40);
       const password = String(body.password || "");
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return json({ ok:false, error:"Bạn cần nhập một địa chỉ email hợp lệ." }, 400);
       if (!/^[a-z0-9_]{4,24}$/.test(username)) return json({ ok:false, error:"Tên tài khoản phải có 4–24 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới." }, 400);
       if (password.length < 8 || password.length > 128) return json({ ok:false, error:"Mật khẩu cần có ít nhất 8 ký tự." }, 400);
       const salt = randomToken().slice(0, 32);
       const hash = await passwordHash(password, salt);
       const id = crypto.randomUUID();
       try {
-        await db.prepare("INSERT INTO reader_users (id,username,display_name,salt,password_hash) VALUES (?,?,?,?,?)").bind(id, username, displayName || username, salt, hash).run();
-      } catch (e) { return json({ ok:false, error:"Tên tài khoản đã được sử dụng." }, 409); }
+        await db.prepare("INSERT INTO reader_users (id,username,email,display_name,salt,password_hash) VALUES (?,?,?,?,?,?)").bind(id, username, email, displayName || username, salt, hash).run();
+      } catch (e) { return json({ ok:false, error:"Tên tài khoản hoặc email đã được sử dụng." }, 409); }
       const token = randomToken();
       await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), id, Math.floor(Date.now()/1000)+2592000).run();
       return json({ ok:true, token, user:{id,username,displayName:displayName || username} });
@@ -58,7 +62,7 @@ export async function onRequestPost({ request, env }) {
     if (action === "login") {
       const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const user = await db.prepare("SELECT id,username,display_name,salt,password_hash FROM reader_users WHERE username=?").bind(username).first();
+      const user = await db.prepare("SELECT id,username,display_name,salt,password_hash FROM reader_users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE").bind(username, username).first();
       if (!user || await passwordHash(password, user.salt) !== user.password_hash) return json({ok:false,error:"Tên tài khoản hoặc mật khẩu không đúng."}, 401);
       const token = randomToken();
       await db.prepare("INSERT INTO reader_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(await digest(token), user.id, Math.floor(Date.now()/1000)+2592000).run();
