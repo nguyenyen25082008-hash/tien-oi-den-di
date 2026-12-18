@@ -43,3 +43,12 @@ export async function onRequestPut({ request, env }) {
     return json({ ok: false, error: 'Không thể lưu dữ liệu lên cơ sở dữ liệu.' }, 500);
   }
 }
+
+export async function onRequestPost({ request, env }) {
+  const expected = env.ADMIN_TOKEN;
+  const authorization = request.headers.get('Authorization') || '';
+  if (!expected || authorization !== `Bearer ${expected}`) {
+    return json({ ok: false, error: 'Unauthorized' }, 401);
+  }
+  return json({ ok: true });
+}
