@@ -21,7 +21,7 @@ export async function onRequestGet({ env }) {
 
 async function isAdminAuthorization(request,env) {
   const authorization=request.headers.get('Authorization')||'';
-  const token=authorization.replace(/^Bearer\\s+/i,'').trim();
+  const token=authorization.replace(/^Bearer\s+/i,'').trim();
   if(!token)return false;
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
