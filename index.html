@@ -241,6 +241,8 @@ document.addEventListener('click',async function(event){
   setAdminMode(true);
   $('account-modal').classList.add('hidden');
   refreshAccountButton();
+  loadReaderAccountSections();
+  page('home');
   alert('Đăng nhập quản trị thành công!');
  }catch(error){
   alert(error.message||'Không thể kết nối máy chủ. Hãy thử lại.');
@@ -337,8 +339,8 @@ async function loadFromCloud(){
  try{
   const response=await fetch('/api/stories');if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();if(Array.isArray(data.stories)&&data.stories.length){stories=data.stories;localStorage.setItem(KEY,JSON.stringify(stories))}
-  cloudReady=true;render();await restoreRoute({preferSaved:true});
- }catch(error){console.warn('Không tải được dữ liệu từ máy chủ:',error);cloudReady=false;render();await restoreRoute({preferSaved:true})}
+  cloudReady=true;render();await restoreRoute();
+ }catch(error){console.warn('Không tải được dữ liệu từ máy chủ:',error);cloudReady=false;render();await restoreRoute()}
 }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(stories));syncToCloud();return true}catch(e){alert('Bộ nhớ trình duyệt đã đầy. Hãy tải bản sao lưu hoặc dùng ảnh bìa có dung lượng nhỏ hơn.');return false}};
 async function hashPassword(value){const data=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -574,10 +576,10 @@ $('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if
 $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
 // Dùng duy nhất các handler onclick đã khai báo phía trên; không chặn sự kiện ở pha capture.
-async function restoreRoute(options={}){const readSaved=()=>{try{return JSON.parse(sessionStorage.getItem('tien_oi_den_di_route')||localStorage.getItem('tien_oi_den_di_route')||'null')}catch(e){return null}};if(options.preferSaved){const saved=readSaved();if(saved?.name){const route=saved.name==='detail'?'#detail/'+encodeURIComponent(saved.currentId||''):saved.name==='reader'?'#reader/'+encodeURIComponent(saved.currentId||'')+'/'+(Number(saved.chapterIndex)||0):'#'+saved.name;if(location.hash!==route)history.replaceState(saved,'',route)}}if(!location.hash){const saved=readSaved();if(saved?.name){const route=saved.name==='detail'?'#detail/'+encodeURIComponent(saved.currentId||''):saved.name==='reader'?'#reader/'+encodeURIComponent(saved.currentId||'')+'/'+(Number(saved.chapterIndex)||0):'#'+saved.name;history.replaceState(saved,'',route)}}const p=location.hash.replace(/^#/,'').split('/'),name=p[0];if(name==='detail'&&p[1]){openStory(decodeURIComponent(p[1]));return}if(name==='reader'&&p[1]){const id=decodeURIComponent(p[1]);if(get(id)){currentId=id;await readChapter(Math.max(0,Number(p[2])||0));return}}if(['library','history','following','notifications'].includes(name)){page(name);return}page('home')}
+async function restoreRoute(){const readSaved=()=>{try{return JSON.parse(sessionStorage.getItem('tien_oi_den_di_route')||localStorage.getItem('tien_oi_den_di_route')||'null')}catch(e){return null}};if(!location.hash){const saved=readSaved();if(saved?.name){const route=saved.name==='detail'?'#detail/'+encodeURIComponent(saved.currentId||''):saved.name==='reader'?'#reader/'+encodeURIComponent(saved.currentId||'')+'/'+(Number(saved.chapterIndex)||0):'#'+saved.name;history.replaceState(saved,'',route)}}const p=location.hash.replace(/^#/,'').split('/'),name=p[0];if(name==='detail'&&p[1]){openStory(decodeURIComponent(p[1]));return}if(name==='reader'&&p[1]){const id=decodeURIComponent(p[1]);if(get(id)){currentId=id;await readChapter(Math.max(0,Number(p[2])||0));return}}if(['library','history','following','notifications'].includes(name)){page(name);return}page('home')}
 window.addEventListener('popstate',()=>{if(location.hash)restoreRoute();else page('home',{replace:true})});
 render();
-restoreReaderSession();setTimeout(()=>{if(location.hash&&location.hash!=='#home')restoreRoute({preferSaved:true})},0);
+restoreReaderSession();setTimeout(()=>{if(location.hash&&location.hash!=='#home')restoreRoute()},0);
 refreshAccountButton();
 refreshNotificationDots();restoreAdminSession();
 loadFromCloud();
