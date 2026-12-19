@@ -8,13 +8,19 @@ function json(data, status = 200) {
 export async function onRequestGet({ request, env }) {
   try {
     const row = await env.DB.prepare("SELECT data FROM site_data WHERE id = ?").bind('main').first();
-    let stories = [];
+    let stories = [], drafts = {};
     if (row?.data) {
       const parsed = JSON.parse(row.data);
       if (Array.isArray(parsed)) stories = parsed;
+      else if (parsed && Array.isArray(parsed.stories)) {
+        stories = parsed.stories;
+        drafts = parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {};
+      }
     }
     const admin = await isAdminAuthorization(request, env);
-    return json({ stories: admin ? stories : stories.filter(story => story && story.published !== false).map(story => ({ ...story, chapters: Array.isArray(story.chapters) ? story.chapters.map(chapter => chapter && chapter.hidden ? { hidden: true } : chapter) : [] })) });
+    return json(admin
+      ? { stories, drafts }
+      : { stories: stories.filter(story => story && story.published !== false).map(story => ({ ...story, chapters: Array.isArray(story.chapters) ? story.chapters.map(chapter => chapter && chapter.hidden ? { hidden: true } : chapter) : [] })) });
   } catch (error) {
     return json({ error: 'Không thể đọc dữ liệu truyện.' }, 500);
   }
@@ -37,7 +43,8 @@ export async function onRequestPut({ request, env }) {
     if (!body || !Array.isArray(body.stories)) {
       return json({ ok: false, error: 'Dữ liệu không hợp lệ.' }, 400);
     }
-    const serialized = JSON.stringify(body.stories);
+    const safeDrafts = body.drafts && typeof body.drafts === 'object' && !Array.isArray(body.drafts) ? body.drafts : {};
+    const serialized = JSON.stringify({ stories: body.stories, drafts: safeDrafts });
     if (serialized.length > 1_700_000) {
       return json({ ok: false, error: 'Dữ liệu quá lớn. Hãy giảm dung lượng ảnh bìa hoặc ảnh mật khẩu.' }, 413);
     }
