@@ -355,7 +355,7 @@ function isPublished(s){return s.published!==false}
 let managePublishConfirmId=null;
 function render(){
  const publicStories=stories.filter(isPublished);
- $('featured').innerHTML=publicStories.length?newestFirst(publicStories).slice(0,4).map(card).join(''):'<div class="empty">Chưa có tác phẩm nào. Hãy bắt đầu sáng tác nhé! ✿';
+ $('featured').innerHTML=publicStories.length?newestFirst(publicStories).slice(0,4).map(card).join(''):'<div class="empty">Chưa có tác phẩm nào. Hãy bắt đầu sáng tác nhé! ✿</div>';
  const q=$('search').value.toLocaleLowerCase('vi'),g=$('filter').value;
  const found=newestFirst(publicStories.filter(s=>s.title.toLocaleLowerCase('vi').includes(q)&&(!g||s.genre===g)));
  $('books').innerHTML=found.length?found.map(card).join(''):'<div class="empty">Không tìm thấy truyện phù hợp.</div>';
