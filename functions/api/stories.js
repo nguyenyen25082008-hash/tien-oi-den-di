@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
       if (Array.isArray(parsed)) stories = parsed;
     }
     const admin = await isAdminAuthorization(request, env);
-    return json({ stories: admin ? stories : stories.filter(story => story && story.published !== false) });
+    return json({ stories: admin ? stories : stories.filter(story => story && story.published !== false).map(story => ({ ...story, chapters: Array.isArray(story.chapters) ? story.chapters.map(chapter => chapter && chapter.hidden ? { hidden: true } : chapter) : [] })) });
   } catch (error) {
     return json({ error: 'Không thể đọc dữ liệu truyện.' }, 500);
   }
