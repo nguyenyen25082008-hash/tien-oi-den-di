@@ -188,8 +188,8 @@ export async function onRequestPost({ request, env }) {
       return json({ok:true,storyIds:(rows.results||[]).map(r=>r.storyId),favorites:rows.results||[]});
     }
     if (action === "notifications") {
-      const events=await db.prepare("SELECT n.id,n.kind,n.story_id AS storyId,n.chapter_index AS chapterIndex,n.target_id AS targetId,n.message,n.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN n.actor_id LIKE 'admin%' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName FROM site_notifications n LEFT JOIN reader_users u ON u.id=n.actor_id LEFT JOIN admin_users au ON au.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT 200").bind(user.id).all();
-      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON au.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
+      const events=await db.prepare("SELECT n.id,n.kind,n.story_id AS storyId,COALESCE(n.chapter_index,tc.chapter_index) AS chapterIndex,COALESCE(tc.target_type,'story') AS targetType,n.target_id AS targetId,n.message,n.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN n.actor_id LIKE 'admin%' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName FROM site_notifications n LEFT JOIN reader_users u ON u.id=n.actor_id LEFT JOIN admin_users au ON au.id=n.actor_id LEFT JOIN reader_comments tc ON tc.id=n.target_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT 200").bind(user.id).all();
+      const rows=await db.prepare("SELECT c.id,c.story_id AS storyId,c.body,c.reply_to AS replyTo,c.chapter_index AS chapterIndex,c.target_type AS targetType,c.created_at AS createdAt,COALESCE(au.display_name,u.display_name,CASE WHEN c.user_id='__admin__' THEN 'Quản trị viên' ELSE 'Độc giả' END) AS displayName,p.body AS parentBody FROM reader_comments c JOIN reader_comments p ON p.id=c.reply_to LEFT JOIN reader_users u ON u.id=c.user_id LEFT JOIN admin_users au ON au.id=c.user_id WHERE p.user_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 100").bind(user.id,user.id).all();
       return json({ok:true,replies:rows.results||[],events:events.results||[]});
     }
     if (action === "favorite") {
@@ -228,7 +228,7 @@ export async function onRequestPost({ request, env }) {
       if(replyTo){const parent=await db.prepare("SELECT id FROM reader_comments WHERE id=? AND story_id=?").bind(replyTo,storyId).first();if(!parent)return json({ok:false,error:"Bình luận được trả lời không còn tồn tại."},404);}
       const id=crypto.randomUUID();
       await db.prepare("INSERT INTO reader_comments (id,user_id,story_id,body,reply_to,chapter_index,target_type) VALUES (?,?,?,?,?,?,?)").bind(id,user.id,storyId,comment,replyTo,chapterIndex,targetType).run();
-      if(replyTo){const parent=await db.prepare("SELECT user_id FROM reader_comments WHERE id=?").bind(replyTo).first();await notify(db,{recipient:parent?.user_id,actor:user.id,kind:"reply",storyId,targetId:replyTo,message:"Có người trả lời bình luận của bạn"});}
+      if(replyTo){const parent=await db.prepare("SELECT user_id FROM reader_comments WHERE id=?").bind(replyTo).first();await notify(db,{recipient:parent?.user_id,actor:user.id,kind:"reply",storyId,chapterIndex,targetId:id,message:"Có người trả lời bình luận của bạn"});}
       else await notify(db,{actor:user.id,kind:"comment",storyId,chapterIndex,message:targetType==="chapter"?"Có bình luận mới ở chương truyện":"Có bình luận mới trong truyện"});
       return json({ok:true,id});
     }
@@ -236,7 +236,7 @@ export async function onRequestPost({ request, env }) {
       const id=String(body.commentId||"");
       const found=await db.prepare("SELECT 1 AS yes FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).first();
       if(found) await db.prepare("DELETE FROM reader_comment_likes WHERE user_id=? AND comment_id=?").bind(user.id,id).run();
-      else {await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();const owner=await db.prepare("SELECT user_id,story_id FROM reader_comments WHERE id=?").bind(id).first();if(owner)await notify(db,{recipient:owner.user_id,actor:user.id,kind:"commentLike",storyId:owner.story_id,targetId:id,message:"Có người thích bình luận của bạn"});}
+      else {await db.prepare("INSERT INTO reader_comment_likes (user_id,comment_id) VALUES (?,?)").bind(user.id,id).run();const owner=await db.prepare("SELECT user_id,story_id,chapter_index,target_type FROM reader_comments WHERE id=?").bind(id).first();if(owner)await notify(db,{recipient:owner.user_id,actor:user.id,kind:"commentLike",storyId:owner.story_id,chapterIndex:owner.chapter_index,targetId:id,message:"Có người thích bình luận của bạn"});}
       const count=await db.prepare("SELECT COUNT(*) AS total FROM reader_comment_likes WHERE comment_id=?").bind(id).first();
       return json({ok:true,liked:!found,count:count.total});
     }
