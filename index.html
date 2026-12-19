@@ -338,7 +338,7 @@ async function loadFromCloud(){
   const response=await fetch('/api/stories');if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();if(Array.isArray(data.stories)&&data.stories.length){stories=data.stories;localStorage.setItem(KEY,JSON.stringify(stories))}
   cloudReady=true;render();await restoreRoute({preferSaved:true});
- }catch(error){console.warn('Không tải được dữ liệu từ máy chủ:',error);cloudReady=false;render();await restoreRoute()}
+ }catch(error){console.warn('Không tải được dữ liệu từ máy chủ:',error);cloudReady=false;render();await restoreRoute({preferSaved:true})}
 }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(stories));syncToCloud();return true}catch(e){alert('Bộ nhớ trình duyệt đã đầy. Hãy tải bản sao lưu hoặc dùng ảnh bìa có dung lượng nhỏ hơn.');return false}};
 async function hashPassword(value){const data=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('')}
