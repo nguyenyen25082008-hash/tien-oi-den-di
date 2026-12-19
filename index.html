@@ -236,8 +236,8 @@ document.addEventListener('click',async function(event){
   adminAccountToken=data.token;
   cloudToken=data.token;
   adminUser=data.user;
-  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
-  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
+  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);localStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
+  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);localStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
   setAdminMode(true);
   $('account-modal').classList.add('hidden');
   refreshAccountButton();
@@ -252,9 +252,9 @@ document.addEventListener('click',async function(event){
 
 let stories=[],currentId=null,chapterIndex=0;const unlockedStories=new Set(),unlockedChapters=new Set();
 try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(stories))stories=[]}catch(e){stories=[]}
-let cloudReady=false,cloudToken=sessionStorage.getItem('tien_oi_den_di_admin_token')||'',adminAuthenticated=false;
+let cloudReady=false,cloudToken=localStorage.getItem('tien_oi_den_di_admin_token')||sessionStorage.getItem('tien_oi_den_di_admin_token')||'',adminAuthenticated=false;
 let readerToken=localStorage.getItem('tien_oi_den_di_reader_token')||'',readerUser=null;
-let adminAccountToken=sessionStorage.getItem('tien_oi_den_di_admin_account_token')||'',adminUser=null,adminSetupMode=false;
+let adminAccountToken=localStorage.getItem('tien_oi_den_di_admin_account_token')||sessionStorage.getItem('tien_oi_den_di_admin_account_token')||'',adminUser=null,adminSetupMode=false;
 const readerApi=async(action,data={})=>{const needsSession=!['login','register','adminLogin','adminRegister','adminStatus'].includes(action);const authToken=needsSession?(adminAuthenticated?(adminAccountToken||cloudToken):readerToken):'';const r=await fetch('/api/auth',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},body:JSON.stringify({action,...data})});let d;try{d=await r.json()}catch(e){throw new Error('Máy chủ trả về dữ liệu không hợp lệ. Hãy tải lại trang và thử lại.')}if(!r.ok||!d.ok)throw new Error(d.error||'Có lỗi xảy ra.');return d};
 let profileImageDraft='',profileZoom=100;
 function openReaderAccountPanel(){
@@ -318,15 +318,15 @@ function setAdminMode(enabled){
 async function restoreAdminSession(){
  if(adminAccountToken){try{const d=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+adminAccountToken},body:JSON.stringify({action:'me'})}).then(r=>r.json());if(d.ok&&d.user?.isAdmin){adminUser=d.user;cloudToken=adminAccountToken;setAdminMode(true);refreshAccountButton();return}}catch(e){}adminAccountToken='';sessionStorage.removeItem('tien_oi_den_di_admin_account_token')}
  if(!cloudToken)return;
- try{if(await verifyAdminToken(cloudToken)){setAdminMode(true);refreshAccountButton()}else{sessionStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';}}catch(e){}
+ try{if(await verifyAdminToken(cloudToken)){setAdminMode(true);refreshAccountButton()}else{sessionStorage.removeItem('tien_oi_den_di_admin_token');localStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';}}catch(e){}
 }
 async function loginAdmin(){openAccount('owner')}
-function logoutAdmin(){cloudToken='';adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_token');sessionStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false);refreshAccountButton();alert('Đã đăng xuất chế độ quản trị.');}
+function logoutAdmin(){cloudToken='';adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_token');localStorage.removeItem('tien_oi_den_di_admin_token');sessionStorage.removeItem('tien_oi_den_di_admin_account_token');localStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false);refreshAccountButton();alert('Đã đăng xuất chế độ quản trị.');}
 async function syncToCloud(){
  if(!cloudReady||!adminAuthenticated||!cloudToken)return;
  try{
   const response=await fetch('/api/stories',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cloudToken},body:JSON.stringify({stories})});
-  if(response.status===401){sessionStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';alert('Mật khẩu quản trị không đúng. Dữ liệu vẫn được lưu trên trình duyệt này; hãy thử lưu lại và nhập đúng mật khẩu.');return}
+  if(response.status===401){sessionStorage.removeItem('tien_oi_den_di_admin_token');localStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';alert('Mật khẩu quản trị không đúng. Dữ liệu vẫn được lưu trên trình duyệt này; hãy thử lưu lại và nhập đúng mật khẩu.');return}
   if(!response.ok)throw new Error('HTTP '+response.status);
   const result=await response.json();if(!result.ok)throw new Error(result.error||'Không thể đồng bộ');
   console.info('Đã đồng bộ dữ liệu lên D1.');
@@ -544,7 +544,7 @@ $('profile-avatar-apply').onclick=async()=>{if(!cropImage)return;makeAvatarCrop(
 $('profile-save').onclick=async()=>{try{const activeUser=adminAuthenticated?adminUser:readerUser;const d=await readerApi('profile',{displayName:$('profile-display-name').value,profileImage:activeUser.profileImage||''});const fresh=await readerApi('me');if(adminAuthenticated)adminUser=fresh.user;else readerUser=fresh.user;const savedUser=adminAuthenticated?adminUser:readerUser;profileImageDraft=savedUser.profileImage||'';refreshAccountButton();$('profile-display-heading').textContent=savedUser.displayName; $('profile-avatar-preview').src=profileImageDraft||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Ccircle cx="50" cy="50" r="50" fill="%23fceaf2"/%3E%3Ccircle cx="50" cy="37" r="17" fill="%23c34e83"/%3E%3Cpath d="M17 91c2-20 15-31 33-31s31 11 33 31" fill="%23c34e83"/%3E%3C/svg%3E';alert('Đã lưu thông tin tài khoản.')}catch(e){alert(e.message)}};
 $('change-password-open').onclick=()=>$('change-password-form').classList.toggle('hidden');
 $('change-password-save').onclick=async()=>{const n=$('new-password').value;if(n!==$('confirm-new-password').value){alert('Mật khẩu nhập lại chưa khớp.');return}try{await readerApi('changePassword',{oldPassword:$('old-password').value,newPassword:n});['old-password','new-password','confirm-new-password'].forEach(id=>$(id).value='');$('change-password-form').classList.add('hidden');alert('Đã đổi mật khẩu.')}catch(e){alert(e.message)}};
-$('profile-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if(adminAuthenticated){adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false)}else{readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token')}$('reader-account-panel').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId)};
+$('profile-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if(adminAuthenticated){adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_account_token');localStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false)}else{readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token')}$('reader-account-panel').classList.add('hidden');refreshAccountButton();if(currentId)openStory(currentId)};
 $('reader-account-panel').onclick=e=>{const b=e.target.closest('[data-account-story]');if(b){$('reader-account-panel').classList.add('hidden');openStory(b.dataset.accountStory)}};
 $('account-close').onclick=()=>$('account-modal').classList.add('hidden');
 $('reader-tab').onclick=()=>openAccount('reader');$('owner-tab').onclick=()=>openAccount('owner');
@@ -563,13 +563,13 @@ $('owner-login').onclick=async()=>{
   const d=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'adminLogin',username,password})}).then(x=>x.json());
   if(!d.ok)throw Error(d.error||'Đăng nhập thất bại.');
   adminAccountToken=d.token;cloudToken=d.token;adminUser=d.user;
-  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
-  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
+  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);localStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
+  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);localStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
   setAdminMode(true);$('account-modal').classList.add('hidden');refreshAccountButton();
   alert('Đăng nhập quản trị thành công!');
  }catch(e){alert(e.message)}
 };
-$('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if(adminAuthenticated){adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false)}else{readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token')}$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false');refreshAccountButton();if(currentId)openStory(currentId)};
+$('account-logout').onclick=async()=>{try{await readerApi('logout')}catch(e){}if(adminAuthenticated){adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_account_token');localStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false)}else{readerToken='';readerUser=null;localStorage.removeItem('tien_oi_den_di_reader_token')}$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false');refreshAccountButton();if(currentId)openStory(currentId)};
 $('admin-login').onclick=loginAdmin;
 $('admin-logout').onclick=logoutAdmin;
 // Dùng duy nhất các handler onclick đã khai báo phía trên; không chặn sự kiện ở pha capture.
