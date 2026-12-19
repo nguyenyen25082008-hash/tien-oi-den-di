@@ -578,7 +578,7 @@ $('owner-login').onclick=async()=>{
   adminAccountToken=d.token;cloudToken=d.token;adminUser=d.user;
   sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);localStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
   sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);localStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
-  setAdminMode(true);$('account-modal').classList.add('hidden');refreshAccountButton();loadReaderAccountSections();page('home');
+  setAdminMode(true);$('account-modal').classList.add('hidden');refreshAccountButton();loadReaderAccountSections();loadFromCloud();page('home');
   alert('Đăng nhập quản trị thành công!');
  }catch(e){alert(e.message)}
 };
