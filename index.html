@@ -217,40 +217,8 @@ input,textarea,select{width:100%;border:1px solid #ead9e2;border-radius:9px;padd
 (()=>{
 
 const $=id=>document.getElementById(id),KEY='tien_oi_den_di_v2';
-// Bắt sự kiện đăng nhập quản trị ở pha capture để không phụ thuộc handler cũ.
-document.addEventListener('click',async function(event){
- const button=event.target.closest('#owner-login');
- if(!button)return;
- event.preventDefault();
- event.stopImmediatePropagation();
- const username=$('owner-username')?.value.trim()||'';
- const password=$('owner-password')?.value||'';
- if(!username||!password){alert('Nhập tên đăng nhập và mật khẩu.');return;}
- const oldText=button.textContent;
- button.disabled=true;
- button.textContent='Đang kiểm tra đăng nhập…';
- try{
-  const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'adminLogin',username,password})});
-  const data=await response.json();
-  if(!response.ok||!data.ok)throw new Error(data.error||'Đăng nhập thất bại. Vui lòng thử lại.');
-  adminAccountToken=data.token;
-  cloudToken=data.token;
-  adminUser=data.user;
-  sessionStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);localStorage.setItem('tien_oi_den_di_admin_account_token',adminAccountToken);
-  sessionStorage.setItem('tien_oi_den_di_admin_token',cloudToken);localStorage.setItem('tien_oi_den_di_admin_token',cloudToken);
-  setAdminMode(true);
-  $('account-modal').classList.add('hidden');
-  refreshAccountButton();
-  loadReaderAccountSections();
-  page('home');
-  alert('Đăng nhập quản trị thành công!');
- }catch(error){
-  alert(error.message||'Không thể kết nối máy chủ. Hãy thử lại.');
- }finally{
-  button.disabled=false;
-  button.textContent=oldText;
- }
-},true);
+// Đăng nhập quản trị dùng duy nhất handler onclick bên dưới để tránh xử lý trùng sự kiện.
+
 
 let stories=[],currentId=null,chapterIndex=0;const unlockedStories=new Set(),unlockedChapters=new Set();
 try{stories=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(stories))stories=[]}catch(e){stories=[]}
