@@ -5,7 +5,7 @@ function json(data, status = 200) {
   });
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
   try {
     const row = await env.DB.prepare("SELECT data FROM site_data WHERE id = ?").bind('main').first();
     let stories = [];
@@ -13,7 +13,8 @@ export async function onRequestGet({ env }) {
       const parsed = JSON.parse(row.data);
       if (Array.isArray(parsed)) stories = parsed;
     }
-    return json({ stories });
+    const admin = await isAdminAuthorization(request, env);
+    return json({ stories: admin ? stories : stories.filter(story => story && story.published !== false) });
   } catch (error) {
     return json({ error: 'Không thể đọc dữ liệu truyện.' }, 500);
   }
