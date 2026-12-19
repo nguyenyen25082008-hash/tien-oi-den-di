@@ -502,7 +502,7 @@ async function loadStoryCommunity(storyId){
  }catch(e){list.textContent=e.message}
 }
 $('account-open').onclick=()=>openAccount('reader');
-$('account-avatar').onclick=()=>{openReaderAccountPanel();};
+$('account-avatar').onclick=e=>{e.preventDefault();e.stopPropagation();const menu=$('account-menu'),opening=menu.classList.contains('hidden');menu.classList.toggle('hidden',!opening);$('account-avatar').setAttribute('aria-expanded',String(opening));};
 document.addEventListener('click',e=>{if(!$('account-area').contains(e.target)){$('account-menu').classList.add('hidden');$('account-avatar').setAttribute('aria-expanded','false')}});
 $('reader-panel-close').onclick=()=>$('reader-account-panel').classList.add('hidden');
 document.querySelectorAll('[data-account-section]').forEach(b=>b.onclick=()=>{const key=b.dataset.accountSection;if(key==='account-history'||key==='account-following'||key==='account-notifications'){$('reader-account-panel').classList.add('hidden');page(key==='account-history'?'history':key==='account-following'?'following':'notifications');}else{$(key).classList.toggle('hidden');}});
