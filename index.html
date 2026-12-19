@@ -325,15 +325,16 @@ async function loginAdmin(){openAccount('owner')}
 function logoutAdmin(){cloudToken='';adminAccountToken='';adminUser=null;sessionStorage.removeItem('tien_oi_den_di_admin_token');localStorage.removeItem('tien_oi_den_di_admin_token');sessionStorage.removeItem('tien_oi_den_di_admin_account_token');localStorage.removeItem('tien_oi_den_di_admin_account_token');setAdminMode(false);refreshAccountButton();alert('Đã đăng xuất chế độ quản trị.');}
 let cloudSyncQueue=Promise.resolve();
 async function syncToCloud(){
- if(!cloudReady||!adminAuthenticated||!cloudToken)return;
+ if(!cloudReady||!adminAuthenticated||!cloudToken)return false;
  const payload=JSON.stringify({stories,drafts:chapterDrafts});
- cloudSyncQueue=cloudSyncQueue.catch(()=>{}).then(async()=>{
+ cloudSyncQueue=cloudSyncQueue.catch(()=>false).then(async()=>{
   const response=await fetch('/api/stories',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cloudToken},body:payload});
   if(response.status===401){sessionStorage.removeItem('tien_oi_den_di_admin_token');localStorage.removeItem('tien_oi_den_di_admin_token');cloudToken='';throw new Error('Phiên quản trị đã hết hạn. Dữ liệu vẫn được giữ trên thiết bị này.')}
   if(!response.ok)throw new Error('HTTP '+response.status);
   const result=await response.json();if(!result.ok)throw new Error(result.error||'Không thể đồng bộ');
   console.info('Đã đồng bộ dữ liệu và bản nháp lên máy chủ.');
- }).catch(error=>{console.error(error);alert('Chưa đồng bộ được lên máy chủ. Bản nháp vẫn còn trên trình duyệt này; hãy kiểm tra kết nối.')});
+  return true;
+ }).catch(error=>{console.error(error);alert('Chưa đồng bộ được lên máy chủ. Bản nháp vẫn còn trên trình duyệt này; hãy kiểm tra kết nối.');return false});
  return cloudSyncQueue;
 }
 let cloudLoadSequence=0;
@@ -454,7 +455,7 @@ function persistChapterDraft(){
  try{localStorage.setItem(CHAPTER_DRAFTS_KEY,JSON.stringify(chapterDrafts));setChapterAutosaveStatus('Đã lưu bản nháp trên thiết bị. Đang đồng bộ lên máy chủ…');}
  catch(e){setChapterAutosaveStatus('Không lưu được vào bộ nhớ trình duyệt.',true);return}
  clearTimeout(chapterDraftTimer);
- chapterDraftTimer=setTimeout(async()=>{await syncToCloud();setChapterAutosaveStatus('Đã tự động lưu bản nháp.');},1000);
+ chapterDraftTimer=setTimeout(async()=>{const synced=await syncToCloud();setChapterAutosaveStatus(synced?'Đã tự động lưu bản nháp lên máy chủ.':'Đã lưu trên thiết bị; chưa đồng bộ được lên máy chủ.',!synced);},1000);
 }
 $('chapter-title').addEventListener('input',()=>{persistChapterDraft()});
 $('chapter-text').addEventListener('input',()=>{updateChapterLiveCount();persistChapterDraft()});
