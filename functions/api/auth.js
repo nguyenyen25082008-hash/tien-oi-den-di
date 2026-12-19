@@ -54,7 +54,7 @@ async function notify(db,{recipient="__admin__",actor,kind,storyId,chapterIndex=
   }
 }
 async function sessionUser(request, db) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
   const tokenHash=await digest(token),now=Math.floor(Date.now()/1000);
   const admin=await db.prepare("SELECT u.id,COALESCE(s.username,u.username,'admin') AS username,u.display_name,u.email,u.profile_image FROM admin_sessions s LEFT JOIN admin_users u ON ((s.username IS NOT NULL AND lower(u.username)=lower(s.username)) OR (s.username IS NULL AND u.id='__admin__')) WHERE s.token_hash=? AND s.expires_at>?").bind(tokenHash,now).first();
