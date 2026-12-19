@@ -358,7 +358,7 @@ function page(name,options={}){
  ['home','library','manage','detail','reader','history','following','notifications'].forEach(n=>$('page-'+n).classList.toggle('hidden',n!==name));
  document.querySelectorAll('nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
  if(['home','library','manage'].includes(name))render();
- if(['history','following','notifications'].includes(name))loadReaderAccountSections();if(name==='notifications'&&window.__noticeItems)markNoticesRead(window.__noticeItems);
+ if(['history','following','notifications'].includes(name))loadReaderAccountSections();if(name==='notifications'&&window.__noticeItems)markAllNoticesRead();
  const route=name==='detail'?'#detail/'+encodeURIComponent(currentId||''):name==='reader'?'#reader/'+encodeURIComponent(currentId||'')+'/'+chapterIndex:'#'+name;
  if(location.hash!==route){if(options.replace)history.replaceState({name},'',route);else history.pushState({name},'',route)}
  try{const savedRoute=JSON.stringify({name,currentId,chapterIndex});sessionStorage.setItem('tien_oi_den_di_route',savedRoute);localStorage.setItem('tien_oi_den_di_route',savedRoute)}catch(e){}
